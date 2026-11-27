@@ -23,7 +23,7 @@ class MarkerCache {
 
   bool _isPreloaded = false;
   // Bump when marker pixel sizes change so hot reload drops stale bitmaps.
-  static const int _sizeEpoch = 1;
+  static const int _sizeEpoch = 2;
   int _loadedSizeEpoch = -1;
 
   void _invalidateIfSizeChanged() {

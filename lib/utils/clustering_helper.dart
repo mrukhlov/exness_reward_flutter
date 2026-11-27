@@ -1,8 +1,10 @@
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import '../models/venue.dart';
 import 'marker_helper.dart';
+import 'google_marker_bitmap.dart';
 
 /// Cluster data class to represent a group of venues
 class Cluster {
@@ -126,6 +128,9 @@ class ClusteringHelper {
 
     // Convert to image
     final picture = recorder.endRecording();
+    if (kIsWeb) {
+      return renderWebMapMarker(picture, logicalSize: size);
+    }
     final image = await picture.toImage(size.toInt(), size.toInt());
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
 

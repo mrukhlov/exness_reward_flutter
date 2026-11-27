@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:apple_maps_flutter/apple_maps_flutter.dart' as apple_maps;
 import 'category_icons.dart';
+import 'google_marker_bitmap.dart';
 
-/// Canvas size for Google/cluster marker bitmaps.
-/// Web maps the PNG 1:1 in CSS pixels, so native 80px pins look huge there.
+/// Logical display size for Google/cluster markers.
+/// Web images are rasterized separately at 3x resolution.
 double googleMarkerCanvasSize() => kIsWeb ? 36.0 : 80.0;
 
 double googleMarkerGlyphSize({required bool isSelected}) {
@@ -93,6 +94,9 @@ Future<gmaps.BitmapDescriptor> createCustomMarkerIcon({
 
   // Convert to image
   final picture = recorder.endRecording();
+  if (kIsWeb) {
+    return renderWebMapMarker(picture, logicalSize: size);
+  }
   final image = await picture.toImage(size.toInt(), size.toInt());
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
 
@@ -247,6 +251,9 @@ Future<gmaps.BitmapDescriptor> createGoogleUserLocationMarker({
   canvas.drawCircle(center, radius - 1, ringPaint);
 
   final picture = recorder.endRecording();
+  if (kIsWeb) {
+    return renderWebMapMarker(picture, logicalSize: size);
+  }
   final image = await picture.toImage(size.toInt(), size.toInt());
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
 
