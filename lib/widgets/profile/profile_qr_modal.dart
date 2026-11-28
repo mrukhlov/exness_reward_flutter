@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../app/app_theme.dart';
 
 class ProfileQrModal extends StatelessWidget {
   final String qrCodeUrl;
@@ -75,7 +76,7 @@ class ProfileQrModal extends StatelessWidget {
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1,
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                         ),
                         const SizedBox(height: 8),

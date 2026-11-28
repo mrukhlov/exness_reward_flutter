@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:provider/provider.dart';
+import '../app/app_theme.dart';
 import '../models/venue.dart';
 import '../providers/location_provider.dart';
 import '../providers/venues_provider.dart';
@@ -36,6 +37,7 @@ class _MapScreenState extends State<MapScreen> {
 
   // Map State
   UnifiedMapController? _mapController;
+  bool _centerRouteSelection = false;
   double _currentLat = 34.678;
   double _currentLng = 33.043;
   double _currentZoom = 13.0;
@@ -43,14 +45,9 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.selectedVenueId != null) {
-      _selectedVenueId = widget.selectedVenueId;
-    }
-
-    _searchController.addListener(() {
-      if (mounted) {
-        setState(() => _searchQuery = _searchController.text);
-      }
+    _setRouteSelection();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<VenuesProvider>().loadMapVenues();
     });
   }
 
@@ -58,13 +55,20 @@ class _MapScreenState extends State<MapScreen> {
   void didUpdateWidget(MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selectedVenueId != oldWidget.selectedVenueId) {
-      if (widget.selectedVenueId != null) {
-        setState(() {
-          _selectedVenueId = widget.selectedVenueId;
-        });
-        _animateToSelectedVenue();
-      }
+      _setRouteSelection();
     }
+  }
+
+  void _setRouteSelection() {
+    _selectedVenueId = widget.selectedVenueId;
+    _centerRouteSelection = _selectedVenueId != null;
+  }
+
+  void _selectVenue(String? id) {
+    setState(() {
+      _selectedVenueId = id;
+      _centerRouteSelection = false;
+    });
   }
 
   @override
@@ -81,12 +85,11 @@ class _MapScreenState extends State<MapScreen> {
     SystemChannels.textInput.invokeMethod('TextInput.hide');
   }
 
-  List<Venue> get _filteredVenues {
-    final venuesProvider = Provider.of<VenuesProvider>(context, listen: false);
-    return venuesProvider.venues.where((venue) {
+  List<Venue> _filterVenues(List<Venue> venues) {
+    final query = _searchQuery.toLowerCase();
+    return venues.where((venue) {
       final matchesCategory =
           _activeCategory == 'All' || venue.category == _activeCategory;
-      final query = _searchQuery.toLowerCase();
       final matchesSearch =
           venue.name.toLowerCase().contains(query) ||
           venue.category.toLowerCase().contains(query) ||
@@ -96,26 +99,28 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onMapCreated(UnifiedMapController controller) {
+    if (!mounted) return;
     _mapController = controller;
-    // If we have a selection on load, animate to it
-    if (_selectedVenueId != null) {
-      // Small delay to ensure map is fully ready
-      Future.delayed(const Duration(milliseconds: 500), () {
-        _animateToSelectedVenue();
-      });
+    _centerSelectedVenue();
+  }
+
+  Future<void> _centerSelectedVenue() async {
+    if (!mounted || !_centerRouteSelection) return;
+    final controller = _mapController;
+    final venue = _findSelectedVenue(context.read<VenuesProvider>().mapVenues);
+    if (controller == null || venue == null) return;
+
+    _centerRouteSelection = false;
+    try {
+      await controller.animateTo(venue.lat, venue.lng, _currentZoom);
+    } catch (error) {
+      debugPrint('Could not center map on selected venue: $error');
     }
   }
 
-  void _animateToSelectedVenue() {
-    if (_selectedVenueId == null || _mapController == null) return;
-
-    final venuesProvider = Provider.of<VenuesProvider>(context, listen: false);
-    try {
-      final venue = venuesProvider.venues.firstWhere(
-        (v) => v.id == _selectedVenueId,
-      );
-      _mapController!.animateTo(venue.lat, venue.lng, _currentZoom);
-    } catch (_) {}
+  Venue? _findSelectedVenue(List<Venue> venues) {
+    if (_selectedVenueId == null) return null;
+    return venues.where((venue) => venue.id == _selectedVenueId).firstOrNull;
   }
 
   Future<void> _onMyLocation() async {
@@ -159,19 +164,15 @@ class _MapScreenState extends State<MapScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    Venue? selectedVenue;
-    if (_selectedVenueId != null) {
-      try {
-        final venuesProvider = Provider.of<VenuesProvider>(
-          context,
-          listen: false,
-        );
-        selectedVenue = venuesProvider.venues.firstWhere(
-          (v) => v.id == _selectedVenueId,
-        );
-      } catch (_) {
-        selectedVenue = null;
-      }
+    final venuesProvider = context.watch<VenuesProvider>();
+    final venues = _filterVenues(venuesProvider.mapVenues);
+    final selectedVenue = _findSelectedVenue(venuesProvider.mapVenues);
+    if (_centerRouteSelection &&
+        selectedVenue != null &&
+        _mapController != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _centerSelectedVenue(),
+      );
     }
 
     return Scaffold(
@@ -188,10 +189,9 @@ class _MapScreenState extends State<MapScreen> {
 
                 if (useAppleMaps) {
                   return AppleMapView(
-                    venues: _filteredVenues,
+                    venues: venues,
                     selectedVenueId: _selectedVenueId,
-                    onVenueSelected: (id) =>
-                        setState(() => _selectedVenueId = id),
+                    onVenueSelected: _selectVenue,
                     onCameraMove: (lat, lng, zoom) {
                       _currentLat = lat;
                       _currentLng = lng;
@@ -199,7 +199,7 @@ class _MapScreenState extends State<MapScreen> {
                     },
                     onMapTap: () {
                       _hideKeyboardAndUnfocus();
-                      setState(() => _selectedVenueId = null);
+                      _selectVenue(null);
                     },
                     onMapCreated: _onMapCreated,
                     initialLat: _currentLat, // Preserve position on rebuild
@@ -209,10 +209,9 @@ class _MapScreenState extends State<MapScreen> {
                   );
                 } else {
                   return GoogleMapView(
-                    venues: _filteredVenues,
+                    venues: venues,
                     selectedVenueId: _selectedVenueId,
-                    onVenueSelected: (id) =>
-                        setState(() => _selectedVenueId = id),
+                    onVenueSelected: _selectVenue,
                     onCameraMove: (lat, lng, zoom) {
                       _currentLat = lat;
                       _currentLng = lng;
@@ -220,7 +219,7 @@ class _MapScreenState extends State<MapScreen> {
                     },
                     onMapTap: () {
                       _hideKeyboardAndUnfocus();
-                      setState(() => _selectedVenueId = null);
+                      _selectVenue(null);
                     },
                     onMapCreated: _onMapCreated,
                     initialLat: _currentLat,
@@ -265,6 +264,32 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
+
+          if (venuesProvider.isMapLoading && venuesProvider.mapVenues.isEmpty)
+            const Center(
+              child: CircularProgressIndicator(color: AppTheme.accent),
+            ),
+          if (venuesProvider.mapError case final error?)
+            Center(
+              child: _webOverlay(
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(error),
+                        TextButton(
+                          onPressed: () =>
+                              venuesProvider.loadMapVenues(forceRefresh: true),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
           // Map Action Controls
           Positioned(

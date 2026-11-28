@@ -1,3 +1,4 @@
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +38,7 @@ class _InviteScreenState extends State<InviteScreen> {
   Future<void> _loadInvites() async {
     setState(() => _isLoadingInvites = true);
     try {
-      final apiService = ApiService();
+      final apiService = context.read<ApiService>();
       final invites = await apiService.getMyInvites();
       if (mounted) {
         setState(() {
@@ -84,7 +85,7 @@ class _InviteScreenState extends State<InviteScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final apiService = ApiService();
+      final apiService = context.read<ApiService>();
       await apiService.sendInvite(_emailController.text.trim());
       if (mounted) {
         _showSnackBar('Invitation sent successfully!', isSuccess: true);
@@ -107,7 +108,7 @@ class _InviteScreenState extends State<InviteScreen> {
     setState(() => _revokingInviteIds.add(invite.id));
 
     try {
-      final apiService = ApiService();
+      final apiService = context.read<ApiService>();
       await apiService.revokeInvite(invite.id);
       if (mounted) {
         _showSnackBar('Invite revoked successfully', isSuccess: true);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 import '../../models/venue.dart';
 
 class VenueExclusiveOffer extends StatelessWidget {
@@ -32,7 +33,7 @@ class VenueExclusiveOffer extends StatelessWidget {
               width: 128,
               height: 128,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFD00B).withOpacity(0.1),
+                color: AppTheme.accent.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
             ),
@@ -65,7 +66,7 @@ class VenueExclusiveOffer extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -85,7 +86,7 @@ class VenueExclusiveOffer extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFD00B),
+                      color: AppTheme.accent,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(

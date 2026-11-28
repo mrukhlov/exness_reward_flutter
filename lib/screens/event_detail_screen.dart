@@ -1,5 +1,7 @@
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../app/app_theme.dart';
 import '../models/event.dart';
 import '../services/api_service.dart';
 import '../widgets/event_detail/event_header.dart';
@@ -19,9 +21,10 @@ class EventDetailScreen extends StatefulWidget {
 }
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
-  final _apiService = ApiService();
+  ApiService get _apiService => context.read<ApiService>();
   Event? _event;
   bool _isLoading = true;
+  int _request = 0;
   String? _error;
 
   @override
@@ -30,23 +33,31 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     _fetchEvent();
   }
 
+  @override
+  void didUpdateWidget(EventDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.eventId != oldWidget.eventId) _fetchEvent();
+  }
+
   Future<void> _fetchEvent() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
+    final id = widget.eventId;
+    final request = ++_request;
     try {
-      final event = await _apiService.getEvent(widget.eventId);
+      final event = await _apiService.getEvent(id);
+      if (!mounted || request != _request) return;
       setState(() {
         _event = event;
+        _isLoading = false;
       });
-    } catch (e) {
+    } catch (error) {
+      if (!mounted || request != _request) return;
       setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      setState(() {
+        _error = error.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
     }
@@ -89,7 +100,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         child: Scaffold(
           backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),
           body: const Center(
-            child: CircularProgressIndicator(color: Color(0xFFFFD00B)),
+            child: CircularProgressIndicator(color: AppTheme.accent),
           ),
         ),
       );

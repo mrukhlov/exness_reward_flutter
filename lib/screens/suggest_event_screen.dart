@@ -1,8 +1,10 @@
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../app/app_theme.dart';
 import '../services/api_service.dart';
 
 class SuggestEventScreen extends StatefulWidget {
@@ -20,7 +22,7 @@ class _SuggestEventScreenState extends State<SuggestEventScreen> {
   final _addressController = TextEditingController();
   final _startTimeController = TextEditingController();
   final _endTimeController = TextEditingController();
-  final ApiService _api = ApiService();
+  ApiService get _api => context.read<ApiService>();
 
   DateTime? _date;
   bool _isSubmitting = false;
@@ -135,7 +137,7 @@ class _SuggestEventScreenState extends State<SuggestEventScreen> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFFFD00B)),
+            borderSide: const BorderSide(color: AppTheme.accent),
           ),
         );
 
@@ -256,7 +258,7 @@ class _SuggestEventScreenState extends State<SuggestEventScreen> {
                   child: FilledButton(
                     onPressed: _isSubmitting ? null : _submit,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFD00B),
+                      backgroundColor: AppTheme.accent,
                       foregroundColor: Colors.black,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

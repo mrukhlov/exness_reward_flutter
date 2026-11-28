@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class ProfileStats extends StatelessWidget {
   final int savedVenuesCount;
@@ -33,13 +34,13 @@ class ProfileStats extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFD00B).withOpacity(0.1),
+                    color: AppTheme.accent.withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.bookmark,
                     size: 20,
-                    color: Color(0xFFFFD00B),
+                    color: AppTheme.accent,
                   ),
                 ),
                 const SizedBox(height: 8),

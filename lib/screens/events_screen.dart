@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../app/app_theme.dart';
 import '../models/event.dart';
 import '../providers/events_provider.dart';
 import '../widgets/events/events_header.dart';
@@ -11,7 +11,9 @@ import '../widgets/events/calendar_view.dart';
 import '../widgets/events/event_list_item.dart';
 
 class EventsScreen extends StatefulWidget {
-  const EventsScreen({super.key});
+  const EventsScreen({super.key, this.requestedDate});
+
+  final DateTime? requestedDate;
 
   @override
   State<EventsScreen> createState() => _EventsScreenState();
@@ -37,59 +39,41 @@ class _EventsScreenState extends State<EventsScreen> {
     'December',
   ];
 
-  static const List<Map<String, dynamic>> _categories = [
-    {'id': 'All', 'label': 'All', 'color': 0xFFFFD00B, 'dot': false},
-    {'id': 'Corporate', 'label': 'Corporate', 'color': 0xFF3B82F6, 'dot': true},
-    {'id': 'Community', 'label': 'Community', 'color': 0xFF22C55E, 'dot': true},
+  static const _categories = [
+    (label: 'All', dotColor: null),
+    (label: 'Corporate', dotColor: Color(0xFF3B82F6)),
+    (label: 'Community', dotColor: Color(0xFF22C55E)),
   ];
 
   @override
   void initState() {
     super.initState();
-    // Restore selected date from route query parameters or provider
+    final events = context.read<EventsProvider>();
+    _setSelectedDate(
+      widget.requestedDate ?? events.lastSelectedDate ?? _selectedDate,
+    );
+    _loadSelectedMonth(forceRefresh: true);
+  }
+
+  @override
+  void didUpdateWidget(EventsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final date = widget.requestedDate;
+    if (date != null && date != oldWidget.requestedDate) {
+      _setSelectedDate(date);
+      _loadSelectedMonth();
+    }
+  }
+
+  void _setSelectedDate(DateTime date) {
+    _selectedDate = date;
+    _currentDate = DateTime(date.year, date.month);
+    context.read<EventsProvider>().setLastSelectedDate(date);
+  }
+
+  void _loadSelectedMonth({bool forceRefresh = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final eventsProvider = Provider.of<EventsProvider>(
-        context,
-        listen: false,
-      );
-
-      final selectedDateStr = GoRouterState.of(
-        context,
-      ).uri.queryParameters['selectedDate'];
-
-      DateTime? dateToRestore;
-
-      // First priority: query parameter from navigation
-      if (selectedDateStr != null) {
-        try {
-          dateToRestore = DateTime.parse(selectedDateStr);
-        } catch (e) {
-          // Invalid date format, ignore
-        }
-      }
-
-      // Second priority: stored date from provider (if not first visit)
-      if (dateToRestore == null && eventsProvider.hasBeenVisited) {
-        dateToRestore = eventsProvider.lastSelectedDate;
-      }
-
-      if (dateToRestore != null) {
-        final restoredDate = dateToRestore;
-        setState(() {
-          _selectedDate = restoredDate;
-          // Also update current date to show the correct month
-          _currentDate = DateTime(restoredDate.year, restoredDate.month, 1);
-        });
-        // Save to provider
-        eventsProvider.setLastSelectedDate(restoredDate);
-      } else {
-        // First visit or no stored date - save current date
-        eventsProvider.setLastSelectedDate(_selectedDate);
-      }
-
-      // Always refresh on screen entry so CMS changes show up without waiting
-      // for the 5-minute staleness window
-      eventsProvider.fetchEventsForMonth(date: _currentDate);
+      if (mounted) _fetchEvents(forceRefresh: forceRefresh);
     });
   }
 
@@ -121,30 +105,13 @@ class _EventsScreenState extends State<EventsScreen> {
         .toList();
   }
 
-  List<Event> _getFilteredEventsList(List<Event> events) {
-    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    return events.where((event) {
-      final matchesDate = event.date == dateStr;
-      final matchesCategory =
-          _selectedCategory == 'All' ||
-          event.type.name == _selectedCategory.toLowerCase();
-      return matchesDate && matchesCategory;
-    }).toList();
-  }
-
   void _changeMonth(int increment) {
     setState(() {
-      _currentDate = DateTime(
-        _currentDate.year,
-        _currentDate.month + increment,
-        1,
+      _setSelectedDate(
+        DateTime(_currentDate.year, _currentDate.month + increment),
       );
     });
-    // Fetch events for new month if stale
-    final eventsProvider = Provider.of<EventsProvider>(context, listen: false);
-    if (eventsProvider.isStaleForMonth(_currentDate)) {
-      eventsProvider.fetchEventsForMonth(date: _currentDate);
-    }
+    _fetchEvents();
   }
 
   @override
@@ -169,77 +136,16 @@ class _EventsScreenState extends State<EventsScreen> {
 
     return Consumer<EventsProvider>(
       builder: (context, eventsProvider, _) {
-        final events = eventsProvider.getEventsForMonth(_currentDate);
-        final isLoading = eventsProvider.isLoading;
-        final error = eventsProvider.error;
-
-        if (isLoading && events.isEmpty) {
-          return Scaffold(
-            backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),
-            body: SafeArea(
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const CircularProgressIndicator(color: Color(0xFFFFD00B)),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Loading events...',
-                      style: TextStyle(color: Colors.grey.shade500),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
-
-        if (error != null && events.isEmpty) {
-          return Scaffold(
-            backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),
-            body: SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        size: 48,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        error,
-                        style: const TextStyle(color: Colors.red),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: () => _fetchEvents(forceRefresh: true),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFD00B),
-                          foregroundColor: Colors.black,
-                        ),
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
-        final filteredEventsList = _getFilteredEventsList(events);
+        final month = eventsProvider.eventsForMonth(_currentDate);
+        final events = month.events;
+        final filteredEventsList = _getEventsForDate(_selectedDate, events);
 
         return Scaffold(
           backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: () => _fetchEvents(forceRefresh: true),
-              color: const Color(0xFFFFD00B),
+              color: AppTheme.accent,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: Column(
@@ -258,12 +164,9 @@ class _EventsScreenState extends State<EventsScreen> {
                       currentDate: _currentDate,
                       selectedDate: _selectedDate,
                       onDateSelected: (date) {
-                        setState(() => _selectedDate = date);
-                        final eventsProvider = Provider.of<EventsProvider>(
-                          context,
-                          listen: false,
-                        );
-                        eventsProvider.setLastSelectedDate(date);
+                        final previousMonth = _currentDate;
+                        setState(() => _setSelectedDate(date));
+                        if (_currentDate != previousMonth) _fetchEvents();
                       },
                       onMonthChanged: _changeMonth,
                       events: events,
@@ -316,7 +219,25 @@ class _EventsScreenState extends State<EventsScreen> {
                               selectedDate: _selectedDate,
                             ),
                           ),
-                          if (filteredEventsList.isEmpty)
+                          if (month.error case final error?)
+                            Column(
+                              children: [
+                                Text(error),
+                                TextButton(
+                                  onPressed: () =>
+                                      _fetchEvents(forceRefresh: true),
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            )
+                          else if (month.isLoading)
+                            const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(
+                                color: AppTheme.accent,
+                              ),
+                            )
+                          else if (filteredEventsList.isEmpty)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 40),
                               child: SizedBox(

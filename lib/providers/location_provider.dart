@@ -5,6 +5,7 @@ class LocationProvider with ChangeNotifier {
   Position? _location;
   String? _error;
   bool _isLoading = true;
+  bool _disposed = false;
 
   Position? get location => _location;
   String? get error => _error;
@@ -71,7 +72,7 @@ class LocationProvider with ChangeNotifier {
       debugPrint('Location error: $e');
     } finally {
       _isLoading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -79,5 +80,11 @@ class LocationProvider with ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     await _getCurrentLocation();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

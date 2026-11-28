@@ -1,143 +1,148 @@
 import 'package:flutter/foundation.dart';
+
 import '../models/venue.dart';
 import '../services/api_service.dart';
-import '../utils/marker_cache.dart';
+
+typedef _DiscoverQuery = ({
+  String? search,
+  double? lat,
+  double? lng,
+  String sortBy,
+});
 
 class VenuesProvider with ChangeNotifier {
-  final ApiService _apiService = ApiService();
-  final MarkerCache _markerCache = MarkerCache();
+  VenuesProvider(this._apiService);
 
-  List<Venue> _venues = [];
-  List<String> _categories = ['All'];
-  bool _isLoading = false;
-  String? _error;
-  DateTime? _lastFetchTime;
+  static const _cacheLifetime = Duration(minutes: 5);
+  final ApiService _apiService;
+  bool _disposed = false;
 
-  List<Venue> get venues => _venues;
+  List<String> _categories = const ['All'];
+  Future<void>? _categoriesRequest;
+  DateTime? _categoriesFetchedAt;
+
+  List<Venue> _mapVenues = const [];
+  bool _isMapLoading = false;
+  String? _mapError;
+  DateTime? _mapFetchedAt;
+
+  List<Venue> _discoverVenues = const [];
+  bool _isDiscoverLoading = false;
+  String? _discoverError;
+  _DiscoverQuery? _discoverQuery;
+  DateTime? _discoverFetchedAt;
+  int _discoverRequest = 0;
+
   List<String> get categories => _categories;
-  bool get isLoading => _isLoading;
-  String? get error => _error;
-  bool get hasVenues => _venues.isNotEmpty;
-  bool get isStale {
-    if (_lastFetchTime == null) return true;
-    // Consider data stale after 5 minutes
-    return DateTime.now().difference(_lastFetchTime!).inMinutes > 5;
+  List<Venue> get mapVenues => _mapVenues;
+  bool get isMapLoading => _isMapLoading;
+  String? get mapError => _mapError;
+  List<Venue> get discoverVenues => _discoverVenues;
+  bool get isDiscoverLoading => _isDiscoverLoading;
+  String? get discoverError => _discoverError;
+
+  bool _isFresh(DateTime? fetchedAt) =>
+      fetchedAt != null &&
+      DateTime.now().difference(fetchedAt) < _cacheLifetime;
+
+  Future<void> _loadCategories({bool forceRefresh = false}) {
+    if (!forceRefresh && _isFresh(_categoriesFetchedAt)) return Future.value();
+    return _categoriesRequest ??= _fetchCategories();
   }
 
-  /// Fetch venues and categories, and preload markers
-  Future<void> fetchVenues({
-    String? search,
-    double? lat,
-    double? lng,
-    bool forceRefresh = false,
-  }) async {
-    // Don't fetch if data is fresh and not forcing refresh
-    if (!forceRefresh && !isStale && hasVenues) {
+  Future<void> _fetchCategories() async {
+    try {
+      final categories = await _apiService.getCategories();
+      _categories = List.unmodifiable([
+        'All',
+        ...categories.map((category) => category.name),
+      ]);
+      _categoriesFetchedAt = DateTime.now();
+      if (!_disposed) notifyListeners();
+    } finally {
+      _categoriesRequest = null;
+    }
+  }
+
+  Future<void> loadMapVenues({bool forceRefresh = false}) async {
+    if (_isMapLoading ||
+        (!forceRefresh && _mapError == null && _isFresh(_mapFetchedAt))) {
       return;
     }
-
-    _isLoading = true;
-    _error = null;
+    _isMapLoading = true;
+    _mapError = null;
     notifyListeners();
 
     try {
-      // Fetch categories first
-      final apiCategories = await _apiService.getCategories();
-      final categoryNames = ['All', ...apiCategories.map((cat) => cat.name)];
-
-      // Preload markers for all categories (only once)
-      if (!_markerCache.isPreloaded) {
-        await _markerCache.preloadMarkers(
-          apiCategories.map((cat) => cat.name).toList(),
-        );
-      }
-
-      // Fetch venues
-      final apiVenues = await _apiService.getVenues(
-        search: search,
-        lat: lat,
-        lng: lng,
-      );
-
-      _venues = apiVenues;
-      _categories = categoryNames;
-      _lastFetchTime = DateTime.now();
-      _error = null;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      final (venues, _) = await (
+        _apiService.getVenues(),
+        _loadCategories(forceRefresh: forceRefresh),
+      ).wait;
+      _mapVenues = List.unmodifiable(venues);
+      _mapFetchedAt = DateTime.now();
+    } catch (error) {
+      debugPrint('Could not load map venues: $error');
+      _mapError = 'Could not load map venues.';
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      _isMapLoading = false;
+      if (!_disposed) notifyListeners();
     }
   }
 
-  /// Fetch venues grouped by category (for venue list screen)
-  Future<void> fetchVenuesGrouped({
+  Future<void> loadDiscoverVenues({
     String? search,
     double? lat,
     double? lng,
     String sortBy = 'name',
     bool forceRefresh = false,
   }) async {
-    // Don't fetch if data is fresh and not forcing refresh
-    if (!forceRefresh && !isStale && hasVenues) {
-      return;
+    final query = (search: search, lat: lat, lng: lng, sortBy: sortBy);
+    if (query == _discoverQuery) {
+      if (_isDiscoverLoading ||
+          (!forceRefresh &&
+              _discoverError == null &&
+              _isFresh(_discoverFetchedAt))) {
+        return;
+      }
+    } else {
+      _discoverQuery = query;
+      _discoverVenues = const [];
+      _discoverFetchedAt = null;
     }
 
-    _isLoading = true;
-    _error = null;
+    final request = ++_discoverRequest;
+    _isDiscoverLoading = true;
+    _discoverError = null;
     notifyListeners();
 
     try {
-      // Fetch categories first
-      final apiCategories = await _apiService.getCategories();
-      final categoryNames = ['All', ...apiCategories.map((cat) => cat.name)];
-
-      // Preload markers for all categories (only once)
-      if (!_markerCache.isPreloaded) {
-        await _markerCache.preloadMarkers(
-          apiCategories.map((cat) => cat.name).toList(),
-        );
-      }
-
-      // Fetch venues grouped by category
-      final groupedVenues = await _apiService.getVenuesGrouped(
-        search: search,
-        lat: lat,
-        lng: lng,
-        sortBy: sortBy,
-      );
-
-      // Flatten grouped venues
-      final allVenues = <Venue>[];
-      for (final group in groupedVenues) {
-        final venuesList = group['venues'] as List<dynamic>?;
-        if (venuesList != null) {
-          for (final venueJson in venuesList) {
-            allVenues.add(Venue.fromJson(venueJson as Map<String, dynamic>));
-          }
-        }
-      }
-
-      _venues = allVenues;
-      _categories = categoryNames;
-      _lastFetchTime = DateTime.now();
-      _error = null;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      final (venues, _) = await (
+        _apiService.getVenuesGrouped(
+          search: search,
+          lat: lat,
+          lng: lng,
+          sortBy: sortBy,
+        ),
+        _loadCategories(forceRefresh: forceRefresh),
+      ).wait;
+      if (request != _discoverRequest) return;
+      _discoverVenues = List.unmodifiable(venues);
+      _discoverFetchedAt = DateTime.now();
+    } catch (error) {
+      if (request != _discoverRequest) return;
+      debugPrint('Could not load Discover venues: $error');
+      _discoverError = 'Could not load venues.';
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (request == _discoverRequest) {
+        _isDiscoverLoading = false;
+        if (!_disposed) notifyListeners();
+      }
     }
   }
 
-  /// Clear venues data
-  void clear() {
-    _venues = [];
-    _categories = ['All'];
-    _error = null;
-    _lastFetchTime = null;
-    notifyListeners();
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
-

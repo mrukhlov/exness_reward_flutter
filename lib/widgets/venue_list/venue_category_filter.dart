@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 import '../../utils/category_icons.dart';
 
 class VenueCategoryFilter extends StatelessWidget {
@@ -35,7 +36,7 @@ class VenueCategoryFilter extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? const Color(0xFFFFD00B)
+                      ? AppTheme.accent
                       : (isDark ? const Color(0xFF252525) : Colors.white),
                   borderRadius: BorderRadius.circular(18),
                   border: isActive

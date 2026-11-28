@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../models/venue.dart';
+import '../app/app_theme.dart';
 import '../providers/location_provider.dart';
 import '../providers/favorites_provider.dart';
-import '../services/api_service.dart';
 import '../utils/geo_utils.dart';
+import '../widgets/favorite_action.dart';
 import '../widgets/saved_places/saved_places_header.dart';
 import '../widgets/saved_places/saved_places_empty_state.dart';
 import '../widgets/saved_places/saved_places_list_item.dart';
@@ -17,44 +17,22 @@ class SavedPlacesScreen extends StatefulWidget {
 }
 
 class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
-  final _apiService = ApiService();
-  List<Venue> _savedVenues = [];
-  bool _isLoading = true;
-  String? _error;
-
   @override
   void initState() {
     super.initState();
-    _fetchFavorites();
-  }
-
-  Future<void> _fetchFavorites() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
+    final favorites = context.read<FavoritesProvider>();
+    if (favorites.isLoading) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) favorites.loadFavorites();
     });
-
-    try {
-      final favoriteVenues = await _apiService.getFavorites();
-      setState(() {
-        _savedVenues = favoriteVenues;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final locationProvider = Provider.of<LocationProvider>(context);
-    final favoritesProvider = Provider.of<FavoritesProvider>(context);
+    final favoritesProvider = context.watch<FavoritesProvider>();
+    final savedVenues = favoritesProvider.venues;
 
     return Scaffold(
       backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),
@@ -63,13 +41,11 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
           children: [
             const SavedPlacesHeader(),
             Expanded(
-              child: _isLoading
+              child: favoritesProvider.isLoading
                   ? const Center(
-                      child: CircularProgressIndicator(
-                        color: Color(0xFFFFD00B),
-                      ),
+                      child: CircularProgressIndicator(color: AppTheme.accent),
                     )
-                  : _error != null
+                  : favoritesProvider.error != null
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -80,28 +56,22 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                             color: Colors.red,
                           ),
                           const SizedBox(height: 16),
-                          Text(_error!),
+                          Text(favoritesProvider.error!),
                           const SizedBox(height: 16),
                           ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _error = null;
-                                _isLoading = true;
-                              });
-                              _fetchFavorites();
-                            },
+                            onPressed: favoritesProvider.loadFavorites,
                             child: const Text('Retry'),
                           ),
                         ],
                       ),
                     )
-                  : _savedVenues.isEmpty
+                  : savedVenues.isEmpty
                   ? const SavedPlacesEmptyState()
                   : ListView.builder(
                       padding: const EdgeInsets.all(16),
-                      itemCount: _savedVenues.length,
+                      itemCount: savedVenues.length,
                       itemBuilder: (context, index) {
-                        final venue = _savedVenues[index];
+                        final venue = savedVenues[index];
                         final distance =
                             locationProvider.latitude != null &&
                                 locationProvider.longitude != null
@@ -116,10 +86,10 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                         return SavedPlacesListItem(
                           venue: venue,
                           distance: distance,
-                          onToggleFavorite: () {
-                            favoritesProvider.toggleFavorite(venue.id);
-                            _fetchFavorites();
-                          },
+                          onToggleFavorite:
+                              favoritesProvider.isUpdating(venue.id)
+                              ? null
+                              : () => toggleVenueFavorite(context, venue),
                         );
                       },
                     ),

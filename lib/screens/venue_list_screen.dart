@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../app/app_theme.dart';
 import '../models/venue.dart';
 import '../providers/location_provider.dart';
 import '../providers/venues_provider.dart';
@@ -21,6 +24,9 @@ class _VenueListScreenState extends State<VenueListScreen> {
   final _searchController = TextEditingController();
 
   String _activeCategory = 'All';
+  Timer? _searchTimer;
+  ({double? lat, double? lng})? _coordinates;
+
   String _searchQuery = '';
   bool _sortByDistance = false;
 
@@ -32,22 +38,38 @@ class _VenueListScreenState extends State<VenueListScreen> {
   bool _partnerOnly = false;
 
   @override
-  void initState() {
-    super.initState();
-    _searchController.addListener(() {
-      setState(() {
-        _searchQuery = _searchController.text;
-      });
-      _fetchData();
-    });
-    // Defer fetchData to after build phase completes
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final location = Provider.of<LocationProvider>(context);
+    final coordinates = (lat: location.latitude, lng: location.longitude);
+    if (_coordinates == coordinates) return;
+    _coordinates = coordinates;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchData();
+      if (mounted && _coordinates == coordinates && _searchTimer == null) {
+        _fetchData();
+      }
     });
+  }
+
+  void _onSearchChanged(String query) {
+    _searchTimer?.cancel();
+    setState(() {
+      _searchQuery = query;
+      _searchTimer = query.isEmpty
+          ? null
+          : Timer(const Duration(milliseconds: 250), _runSearch);
+    });
+    if (_searchTimer == null) _fetchData();
+  }
+
+  void _runSearch() {
+    setState(() => _searchTimer = null);
+    _fetchData();
   }
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -59,7 +81,7 @@ class _VenueListScreenState extends State<VenueListScreen> {
     );
     final venuesProvider = Provider.of<VenuesProvider>(context, listen: false);
 
-    await venuesProvider.fetchVenuesGrouped(
+    await venuesProvider.loadDiscoverVenues(
       search: _searchQuery.isEmpty ? null : _searchQuery,
       lat: locationProvider.latitude,
       lng: locationProvider.longitude,
@@ -68,21 +90,11 @@ class _VenueListScreenState extends State<VenueListScreen> {
     );
   }
 
-  List<Venue> get _filteredVenues {
-    final venuesProvider = Provider.of<VenuesProvider>(context, listen: false);
-    var filtered = venuesProvider.venues.where((venue) {
+  List<Venue> _filterVenues(List<Venue> venues) {
+    final filtered = venues.where((venue) {
       // Category filter
       final matchesCategory =
           _activeCategory == 'All' || venue.category == _activeCategory;
-
-      // Search filter
-      final query = _searchQuery.toLowerCase();
-      final matchesSearch =
-          query.isEmpty ||
-          venue.name.toLowerCase().contains(query) ||
-          venue.category.toLowerCase().contains(query) ||
-          (venue.address?.toLowerCase().contains(query) ?? false) ||
-          venue.type.toLowerCase().contains(query);
 
       // Price level filter
       final matchesPrice =
@@ -99,7 +111,6 @@ class _VenueListScreenState extends State<VenueListScreen> {
       final matchesPartner = !_partnerOnly || venue.isPartner;
 
       return matchesCategory &&
-          matchesSearch &&
           matchesPrice &&
           matchesRating &&
           matchesOpen &&
@@ -154,7 +165,8 @@ class _VenueListScreenState extends State<VenueListScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final locationProvider = Provider.of<LocationProvider>(context);
-    final venuesProvider = Provider.of<VenuesProvider>(context);
+    final venuesProvider = context.watch<VenuesProvider>();
+    final filteredVenues = _filterVenues(venuesProvider.discoverVenues);
 
     return Scaffold(
       backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),
@@ -176,7 +188,7 @@ class _VenueListScreenState extends State<VenueListScreen> {
                       height: 40,
                       decoration: BoxDecoration(
                         color: _sortByDistance
-                            ? const Color(0xFFFFD00B)
+                            ? AppTheme.accent
                             : (isDark ? const Color(0xFF1E1E1E) : Colors.white),
                         shape: BoxShape.circle,
                       ),
@@ -210,7 +222,7 @@ class _VenueListScreenState extends State<VenueListScreen> {
                       ),
                       child: const Icon(
                         Icons.map,
-                        color: Color(0xFFFFD00B),
+                        color: AppTheme.accent,
                         size: 24,
                       ),
                     ),
@@ -232,9 +244,9 @@ class _VenueListScreenState extends State<VenueListScreen> {
                         setState(() => _showFilters = !_showFilters),
                     onClear: () {
                       _searchController.clear();
-                      _fetchData();
+                      _onSearchChanged('');
                     },
-                    onChanged: (_) => _fetchData(),
+                    onChanged: _onSearchChanged,
                   ),
                   if (_showFilters)
                     VenueFilters(
@@ -264,13 +276,13 @@ class _VenueListScreenState extends State<VenueListScreen> {
             ),
             // Venues List
             Expanded(
-              child: venuesProvider.isLoading
+              child: (_searchTimer != null || venuesProvider.isDiscoverLoading)
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const CircularProgressIndicator(
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -280,7 +292,7 @@ class _VenueListScreenState extends State<VenueListScreen> {
                         ],
                       ),
                     )
-                  : venuesProvider.error != null
+                  : venuesProvider.discoverError != null
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
@@ -294,17 +306,15 @@ class _VenueListScreenState extends State<VenueListScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              venuesProvider.error!,
+                              venuesProvider.discoverError!,
                               style: const TextStyle(color: Colors.red),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 24),
                             ElevatedButton(
-                              onPressed: () {
-                                _fetchData();
-                              },
+                              onPressed: () => _fetchData(forceRefresh: true),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFFFD00B),
+                                backgroundColor: AppTheme.accent,
                                 foregroundColor: Colors.black,
                               ),
                               child: const Text('Retry'),
@@ -317,8 +327,8 @@ class _VenueListScreenState extends State<VenueListScreen> {
                       onRefresh: () async {
                         await _fetchData(forceRefresh: true);
                       },
-                      color: const Color(0xFFFFD00B),
-                      child: _filteredVenues.isEmpty
+                      color: AppTheme.accent,
+                      child: filteredVenues.isEmpty
                           ? SingleChildScrollView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               child: SizedBox(
@@ -347,9 +357,9 @@ class _VenueListScreenState extends State<VenueListScreen> {
                             )
                           : ListView.builder(
                               padding: const EdgeInsets.all(16),
-                              itemCount: _filteredVenues.length,
+                              itemCount: filteredVenues.length,
                               itemBuilder: (context, index) {
-                                final venue = _filteredVenues[index];
+                                final venue = filteredVenues[index];
                                 final distance =
                                     locationProvider.latitude != null &&
                                         locationProvider.longitude != null

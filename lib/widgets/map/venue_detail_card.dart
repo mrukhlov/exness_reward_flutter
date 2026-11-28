@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../app/app_theme.dart';
 import '../../models/venue.dart';
 import '../../providers/location_provider.dart';
 import '../../providers/favorites_provider.dart';
+import '../favorite_action.dart';
 import '../../utils/geo_utils.dart';
 import '../../utils/navigation_helper.dart';
 
@@ -33,7 +35,10 @@ class VenueDetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final favoritesProvider = Provider.of<FavoritesProvider>(context);
+    final favoritesProvider = context.watch<FavoritesProvider>();
+    final isFavorite = favoritesProvider.isFavorite(venue.id);
+    final isDisabled =
+        favoritesProvider.isLoading || favoritesProvider.isUpdating(venue.id);
 
     return GestureDetector(
       onTap: () {
@@ -80,7 +85,7 @@ class VenueDetailCard extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFD00B),
+                                color: AppTheme.accent,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -142,7 +147,7 @@ class VenueDetailCard extends StatelessWidget {
                           const Icon(
                             Icons.star,
                             size: 14,
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -204,7 +209,7 @@ class VenueDetailCard extends StatelessWidget {
                   child: Container(
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFD00B),
+                      color: AppTheme.accent,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Material(
@@ -243,7 +248,7 @@ class VenueDetailCard extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: favoritesProvider.isFavorite(venue.id)
+                    color: isFavorite
                         ? (isDark
                               ? Colors.white.withOpacity(0.05)
                               : Colors.white)
@@ -260,18 +265,14 @@ class VenueDetailCard extends StatelessWidget {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () {
-                        favoritesProvider.toggleFavorite(venue.id);
-                      },
+                      onTap: isDisabled
+                          ? null
+                          : () => toggleVenueFavorite(context, venue),
                       borderRadius: BorderRadius.circular(8),
                       child: Icon(
-                        favoritesProvider.isFavorite(venue.id)
-                            ? Icons.favorite
-                            : Icons.favorite_border,
+                        isFavorite ? Icons.favorite : Icons.favorite_border,
                         size: 20,
-                        color: favoritesProvider.isFavorite(venue.id)
-                            ? const Color(0xFFFFD00B)
-                            : Colors.grey,
+                        color: isFavorite ? AppTheme.accent : Colors.grey,
                       ),
                     ),
                   ),

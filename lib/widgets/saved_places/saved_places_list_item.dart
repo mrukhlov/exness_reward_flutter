@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../app/app_theme.dart';
 import '../../models/venue.dart';
 
 class SavedPlacesListItem extends StatelessWidget {
   final Venue venue;
   final String distance;
-  final VoidCallback onToggleFavorite;
+  final VoidCallback? onToggleFavorite;
 
   const SavedPlacesListItem({
     super.key,
@@ -52,7 +53,7 @@ class SavedPlacesListItem extends StatelessWidget {
                   top: 12,
                   right: 12,
                   child: IconButton(
-                    icon: const Icon(Icons.favorite, color: Color(0xFFFFD00B)),
+                    icon: const Icon(Icons.favorite, color: AppTheme.accent),
                     onPressed: onToggleFavorite,
                   ),
                 ),
@@ -70,7 +71,7 @@ class SavedPlacesListItem extends StatelessWidget {
                       Text(
                         venue.discount,
                         style: const TextStyle(
-                          color: Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),

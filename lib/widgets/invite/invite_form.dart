@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 import '../auth/auth_widgets.dart';
 
 class InviteForm extends StatelessWidget {
@@ -17,7 +18,7 @@ class InviteForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const yellowColor = Color(0xFFFFD00B);
+    const yellowColor = AppTheme.accent;
 
     return Column(
       children: [

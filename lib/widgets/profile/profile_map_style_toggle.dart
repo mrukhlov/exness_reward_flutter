@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class ProfileMapStyleToggle extends StatelessWidget {
   final bool isDark;
@@ -63,7 +64,7 @@ class ProfileMapStyleToggle extends StatelessWidget {
               height: 28,
               decoration: BoxDecoration(
                 color: useCustomMapStyle
-                    ? const Color(0xFFFFD00B)
+                    ? AppTheme.accent
                     : Colors.grey.shade300,
                 borderRadius: BorderRadius.circular(14),
               ),

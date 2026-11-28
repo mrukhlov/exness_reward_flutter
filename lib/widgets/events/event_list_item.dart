@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../app/app_theme.dart';
 import '../../models/event.dart';
 
 class EventListItem extends StatelessWidget {
@@ -173,7 +174,7 @@ class EventListItem extends StatelessWidget {
                         const Icon(
                           Icons.schedule,
                           size: 14,
-                          color: Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -187,7 +188,7 @@ class EventListItem extends StatelessWidget {
                         const Icon(
                           Icons.place,
                           size: 14,
-                          color: Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                         ),
                         const SizedBox(width: 4),
                         Expanded(

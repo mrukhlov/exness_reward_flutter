@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../app/app_theme.dart';
 
 class EventTimeCard extends StatelessWidget {
   final DateTime eventDate;
@@ -34,10 +35,10 @@ class EventTimeCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFD00B).withOpacity(0.1),
+              color: AppTheme.accent.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.schedule, color: Color(0xFFFFD00B)),
+            child: const Icon(Icons.schedule, color: AppTheme.accent),
           ),
           const SizedBox(width: 20),
           Expanded(

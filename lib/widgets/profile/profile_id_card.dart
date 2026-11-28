@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../app/app_theme.dart';
 
 class ProfileIdCard extends StatelessWidget {
   final dynamic user;
@@ -43,7 +44,7 @@ class ProfileIdCard extends StatelessWidget {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(
@@ -103,7 +104,7 @@ class ProfileIdCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFFFFD00B).withOpacity(0.5),
+                        color: AppTheme.accent.withOpacity(0.5),
                         width: 2,
                       ),
                       color: isDark ? Colors.black : Colors.white,
@@ -145,7 +146,7 @@ class ProfileIdCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -229,7 +230,7 @@ class ProfileIdCard extends StatelessWidget {
             width: 256,
             height: 256,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFD00B).withOpacity(0.1),
+              color: AppTheme.accent.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
           ),
@@ -241,7 +242,7 @@ class ProfileIdCard extends StatelessWidget {
             width: 256,
             height: 256,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFD00B).withOpacity(0.1),
+              color: AppTheme.accent.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../app/app_theme.dart';
 
 class VenueActionButtons extends StatelessWidget {
   final String venueId;
@@ -25,7 +26,7 @@ class VenueActionButtons extends StatelessWidget {
           ),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFFFFD00B),
+          backgroundColor: AppTheme.accent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

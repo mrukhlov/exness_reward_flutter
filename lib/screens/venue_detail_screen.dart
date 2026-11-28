@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../app/app_theme.dart';
 import '../models/venue.dart';
 import '../providers/location_provider.dart';
 import '../services/api_service.dart';
@@ -22,9 +23,10 @@ class VenueDetailScreen extends StatefulWidget {
 }
 
 class _VenueDetailScreenState extends State<VenueDetailScreen> {
-  final _apiService = ApiService();
+  ApiService get _apiService => context.read<ApiService>();
   Venue? _venue;
   bool _isLoading = true;
+  int _request = 0;
   String? _error;
 
   @override
@@ -33,32 +35,40 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
     _fetchVenue();
   }
 
+  @override
+  void didUpdateWidget(VenueDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.venueId != oldWidget.venueId) _fetchVenue();
+  }
+
   Future<void> _fetchVenue() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
+    final id = widget.venueId;
+    final request = ++_request;
     try {
       final locationProvider = Provider.of<LocationProvider>(
         context,
         listen: false,
       );
       final venue = await _apiService.getVenue(
-        widget.venueId,
+        id,
         lat: locationProvider.latitude,
         lng: locationProvider.longitude,
       );
 
+      if (!mounted || request != _request) return;
       setState(() {
         _venue = venue;
+        _isLoading = false;
       });
-    } catch (e) {
+    } catch (error) {
+      if (!mounted || request != _request) return;
       setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      setState(() {
+        _error = error.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
     }
@@ -75,7 +85,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const CircularProgressIndicator(color: Color(0xFFFFD00B)),
+              const CircularProgressIndicator(color: AppTheme.accent),
               const SizedBox(height: 16),
               Text(
                 'Loading venue...',
@@ -113,7 +123,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFD00B),
+                    backgroundColor: AppTheme.accent,
                     foregroundColor: Colors.black,
                   ),
                   child: const Text('Go Back'),
@@ -158,7 +168,7 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
               ],
             ),
           ),
-          VenueHeaderButtons(venueId: venue.id),
+          VenueHeaderButtons(venue: venue),
         ],
       ),
     );

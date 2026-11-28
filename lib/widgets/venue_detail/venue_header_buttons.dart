@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../app/app_theme.dart';
+import '../../models/venue.dart';
 import '../../providers/favorites_provider.dart';
+import '../favorite_action.dart';
 
 class VenueHeaderButtons extends StatelessWidget {
-  final String venueId;
+  final Venue venue;
 
-  const VenueHeaderButtons({super.key, required this.venueId});
+  const VenueHeaderButtons({super.key, required this.venue});
 
   @override
   Widget build(BuildContext context) {
-    final favoritesProvider = Provider.of<FavoritesProvider>(context);
+    final favoritesProvider = context.watch<FavoritesProvider>();
+    final isFavorite = favoritesProvider.isFavorite(venue.id);
+    final isDisabled =
+        favoritesProvider.isLoading || favoritesProvider.isUpdating(venue.id);
 
     return SafeArea(
       child: Padding(
@@ -43,21 +49,19 @@ class VenueHeaderButtons extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: favoritesProvider.isFavorite(venueId)
-                          ? const Color(0xFFFFD00B)
+                      color: isFavorite
+                          ? AppTheme.accent
                           : Colors.black.withOpacity(0.3),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      favoritesProvider.isFavorite(venueId)
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      color: favoritesProvider.isFavorite(venueId)
-                          ? Colors.black
-                          : Colors.white,
+                      isFavorite ? Icons.favorite : Icons.favorite_border,
+                      color: isFavorite ? Colors.black : Colors.white,
                     ),
                   ),
-                  onPressed: () => favoritesProvider.toggleFavorite(venueId),
+                  onPressed: isDisabled
+                      ? null
+                      : () => toggleVenueFavorite(context, venue),
                 ),
                 IconButton(
                   icon: Container(

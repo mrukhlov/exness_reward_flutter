@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class VenueFilters extends StatelessWidget {
   final String? selectedPriceLevel;
@@ -45,12 +46,12 @@ class VenueFilters extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFFFFD00B)
+              ? AppTheme.accent
               : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFFFFD00B)
+                ? AppTheme.accent
                 : (isDark ? Colors.grey.shade700 : Colors.grey.shade300),
           ),
         ),
@@ -101,7 +102,7 @@ class VenueFilters extends StatelessWidget {
                   onPressed: onReset,
                   child: const Text(
                     'Reset',
-                    style: TextStyle(color: Color(0xFFFFD00B), fontSize: 14),
+                    style: TextStyle(color: AppTheme.accent, fontSize: 14),
                   ),
                 ),
             ],
@@ -171,7 +172,7 @@ class VenueFilters extends StatelessWidget {
                   min: 0.0,
                   max: 5.0,
                   divisions: 10,
-                  activeColor: const Color(0xFFFFD00B),
+                  activeColor: AppTheme.accent,
                   inactiveColor: isDark
                       ? Colors.grey.shade700
                       : Colors.grey.shade300,
@@ -215,7 +216,7 @@ class VenueFilters extends StatelessWidget {
               Switch(
                 value: openNowOnly,
                 onChanged: onOpenNowChanged,
-                activeColor: const Color(0xFFFFD00B),
+                activeColor: AppTheme.accent,
               ),
             ],
           ),
@@ -236,7 +237,7 @@ class VenueFilters extends StatelessWidget {
               Switch(
                 value: partnerOnly,
                 onChanged: onPartnerChanged,
-                activeColor: const Color(0xFFFFD00B),
+                activeColor: AppTheme.accent,
               ),
             ],
           ),

@@ -1,90 +1,84 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/user.dart';
 import '../services/api_service.dart';
 
 class AuthProvider with ChangeNotifier {
+  AuthProvider(this._apiService) {
+    restoreSession();
+  }
+
+  final ApiService _apiService;
   User? _user;
-  bool _isLoading = true;
-  final ApiService _apiService = ApiService();
+  bool _isLoading = false;
+  bool _disposed = false;
+  String? _restoreError;
 
   User? get user => _user;
   bool get isAuthenticated => _user != null;
   bool get isLoading => _isLoading;
+  String? get restoreError => _restoreError;
 
-  AuthProvider() {
-    _checkUser();
-  }
+  Future<void> restoreSession() async {
+    if (_isLoading) return;
+    _isLoading = true;
+    _restoreError = null;
+    notifyListeners();
 
-  Future<void> _checkUser() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
-      
       if (token != null) {
         try {
-          _user = await _apiService.getCurrentUser();
-        } catch (e) {
-          // Token invalid or expired, silently clear it
-          if (!e.toString().contains('401') && !e.toString().contains('403')) {
-            debugPrint('Unexpected error validating token: $e');
-          }
-          await prefs.remove('auth_token');
-          await prefs.remove('exness_user');
+          _user = await _apiService.getCurrentUser(token: token);
+        } on ApiException catch (error) {
+          if (!error.rejectsSession) rethrow;
+          await _clearToken(prefs);
+          _user = null;
         }
       }
-    } catch (e) {
-      debugPrint('Error checking user: $e');
+    } catch (error) {
+      debugPrint('Could not restore session: $error');
+      _restoreError = 'Could not check your session. Try again.';
     } finally {
       _isLoading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
   Future<void> login(String email, String password) async {
-    try {
-      final response = await _apiService.login(email, password);
-      final token = response['access_token'] as String;
-      
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
-
-      // Fetch user details
-      _user = await _apiService.getCurrentUser();
-      await prefs.setString('exness_user', _user!.toJson().toString());
-      
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Login error: $e');
-      rethrow;
-    }
+    await _startSession(await _apiService.login(email, password));
   }
 
   Future<void> register(String email, String password, String fullName) async {
-    try {
-      final response = await _apiService.register(email, password, fullName);
-      final token = response['access_token'] as String;
-      
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
+    await _startSession(await _apiService.register(email, password, fullName));
+  }
 
-      // Fetch user details
-      _user = await _apiService.getCurrentUser();
-      await prefs.setString('exness_user', _user!.toJson().toString());
-      
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Register error: $e');
-      rethrow;
+  Future<void> _startSession(String token) async {
+    final user = await _apiService.getCurrentUser(token: token);
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString('auth_token', token)) {
+      throw StateError('Could not save your session');
     }
+    _user = user;
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> logout() async {
+    await _clearToken(await SharedPreferences.getInstance());
     _user = null;
-    final prefs = await SharedPreferences.getInstance();
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _clearToken(SharedPreferences prefs) async {
     await prefs.remove('auth_token');
     await prefs.remove('exness_user');
-    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
-

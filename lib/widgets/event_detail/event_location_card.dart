@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class EventLocationCard extends StatelessWidget {
   final String location;
@@ -32,10 +33,10 @@ class EventLocationCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFD00B).withOpacity(0.1),
+              color: AppTheme.accent.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.place, color: Color(0xFFFFD00B)),
+            child: const Icon(Icons.place, color: AppTheme.accent),
           ),
           const SizedBox(width: 20),
           Expanded(
@@ -79,14 +80,14 @@ class EventLocationCard extends StatelessWidget {
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1,
-                          color: Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                         ),
                       ),
                       SizedBox(width: 4),
                       Icon(
                         Icons.arrow_forward,
                         size: 12,
-                        color: Color(0xFFFFD00B),
+                        color: AppTheme.accent,
                       ),
                     ],
                   ),

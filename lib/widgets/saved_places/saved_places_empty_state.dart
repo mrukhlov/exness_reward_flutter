@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../app/app_theme.dart';
 
 class SavedPlacesEmptyState extends StatelessWidget {
   const SavedPlacesEmptyState({super.key});
@@ -38,7 +39,7 @@ class SavedPlacesEmptyState extends StatelessWidget {
           ElevatedButton(
             onPressed: () => context.go('/discover'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFFD00B),
+              backgroundColor: AppTheme.accent,
               foregroundColor: Colors.black,
             ),
             child: const Text('Discover Venues'),

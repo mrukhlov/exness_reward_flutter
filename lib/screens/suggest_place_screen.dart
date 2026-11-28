@@ -1,6 +1,8 @@
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../app/app_theme.dart';
 import '../models/venue_category.dart';
 import '../services/api_service.dart';
 
@@ -17,7 +19,7 @@ class _SuggestPlaceScreenState extends State<SuggestPlaceScreen> {
   final _locationController = TextEditingController();
   final _addressController = TextEditingController();
   final _commentController = TextEditingController();
-  final ApiService _api = ApiService();
+  ApiService get _api => context.read<ApiService>();
 
   List<VenueCategory> _categories = [];
   VenueCategory? _category;
@@ -122,7 +124,7 @@ class _SuggestPlaceScreenState extends State<SuggestPlaceScreen> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFFFD00B)),
+            borderSide: const BorderSide(color: AppTheme.accent),
           ),
         );
 
@@ -222,7 +224,7 @@ class _SuggestPlaceScreenState extends State<SuggestPlaceScreen> {
                   child: FilledButton(
                     onPressed: _isSubmitting ? null : _submit,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFD00B),
+                      backgroundColor: AppTheme.accent,
                       foregroundColor: Colors.black,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

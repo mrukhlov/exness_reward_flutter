@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 import '../../models/event.dart';
 
 class CalendarView extends StatelessWidget {
@@ -216,7 +217,7 @@ class CalendarView extends StatelessWidget {
                                   height: calendarCellSize,
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color(0xFFFFD00B)
+                                        ? AppTheme.accent
                                         : Colors.transparent,
                                     shape: BoxShape.circle,
                                   ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class WelcomeHeroImage extends StatelessWidget {
   final double width;
@@ -64,7 +65,7 @@ class WelcomeHeroImage extends StatelessWidget {
                     const Icon(
                       Icons.location_on,
                       size: 14,
-                      color: Color(0xFFFFD00B),
+                      color: AppTheme.accent,
                     ),
                     const SizedBox(width: 4),
                     Text(

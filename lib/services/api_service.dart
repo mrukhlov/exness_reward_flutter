@@ -8,124 +8,92 @@ import '../models/event.dart';
 import '../models/venue_category.dart';
 import '../models/invite.dart';
 
+class ApiException implements Exception {
+  const ApiException(this.statusCode, this.message);
+
+  final int statusCode;
+  final String message;
+
+  bool get rejectsSession => statusCode == 401 || statusCode == 403;
+
+  @override
+  String toString() => message;
+}
+
 class ApiService {
-  static final ApiService _instance = ApiService._internal();
-  factory ApiService() => _instance;
-  ApiService._internal();
+  ApiService(this._client, {String? baseUrl})
+    : _baseUrl = baseUrl ?? ApiConfig.baseUrl;
 
-  Future<String?> _getAuthToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('auth_token');
-  }
-
-  Future<Map<String, String>> _getHeaders({bool isAuthCheck = false}) async {
-    final headers = <String, String>{'Content-Type': 'application/json'};
-
-    final token = await _getAuthToken();
-    if (token != null) {
-      headers['Authorization'] = 'Bearer $token';
-    }
-
-    return headers;
-  }
+  final http.Client _client;
+  final String _baseUrl;
 
   Future<http.Response> _request(
     String endpoint, {
     String method = 'GET',
     Map<String, dynamic>? body,
-    bool isAuthCheck = false,
+    Map<String, String>? form,
+    Map<String, String>? queryParameters,
+    bool authenticated = true,
+    String? authToken,
     bool throwOnError = true,
   }) async {
-    final url = Uri.parse('${ApiConfig.baseUrl}$endpoint');
-    final headers = await _getHeaders(isAuthCheck: isAuthCheck);
-
-    if (!isAuthCheck) {
-      print('[API] $method $url');
+    final endpointUri = Uri.parse('$_baseUrl$endpoint');
+    final uri = queryParameters == null || queryParameters.isEmpty
+        ? endpointUri
+        : endpointUri.replace(queryParameters: queryParameters);
+    final request = http.Request(method, uri);
+    if (authenticated) {
+      final token =
+          authToken ??
+          (await SharedPreferences.getInstance()).getString('auth_token');
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    }
+    if (form != null) {
+      request.bodyFields = form;
+    } else {
+      request.headers['Content-Type'] = 'application/json';
+      if (body != null) request.body = jsonEncode(body);
     }
 
-    http.Response response;
-    try {
-      switch (method.toUpperCase()) {
-        case 'POST':
-          response = await http.post(
-            url,
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          );
-          break;
-        case 'PUT':
-          response = await http.put(
-            url,
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          );
-          break;
-        case 'DELETE':
-          response = await http.delete(url, headers: headers);
-          break;
-        default:
-          response = await http.get(url, headers: headers);
-      }
-
-      if (!isAuthCheck) {
-        print('[API] Response status: ${response.statusCode} for $url');
-      }
-
-      if (response.statusCode >= 200 && response.statusCode < 300 || !throwOnError) {
-        return response;
-      }
-
-      // Handle error response
-      String errorMessage = 'API error: ${response.statusCode}';
-      try {
-        final errorData = jsonDecode(response.body);
-        if (errorData['detail'] != null) {
-          if (errorData['detail'] is List) {
-            errorMessage = (errorData['detail'] as List)
-                .map((d) => d['msg'] ?? d.toString())
-                .join(', ');
-          } else {
-            errorMessage = errorData['detail'].toString();
-          }
-        } else if (errorData['message'] != null) {
-          errorMessage = errorData['message'].toString();
-        }
-      } catch (e) {
-        errorMessage = response.body.isNotEmpty
-            ? response.body
-            : 'Request failed with status ${response.statusCode}';
-      }
-
-      final error = Exception(errorMessage);
-      throw error;
-    } catch (e) {
-      if (e is Exception) rethrow;
-      throw Exception('Network error: ${e.toString()}');
-    }
-  }
-
-  // Auth API
-  Future<Map<String, dynamic>> login(String email, String password) async {
-    final url = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.login}');
-    final response = await http.post(
-      url,
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {'username': email, 'password': password},
+    final response = await http.Response.fromStream(
+      await _client.send(request),
     );
-
-    if (response.statusCode != 200) {
-      try {
-        final errorData = jsonDecode(response.body);
-        throw Exception(errorData['detail'] ?? 'Login failed');
-      } catch (e) {
-        throw Exception('Login error: ${response.statusCode}');
-      }
+    if (throwOnError &&
+        (response.statusCode < 200 || response.statusCode >= 300)) {
+      throw ApiException(response.statusCode, _errorMessage(response));
     }
-
-    return jsonDecode(response.body);
+    return response;
   }
 
-  Future<Map<String, dynamic>> register(
+  String _errorMessage(http.Response response) {
+    try {
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) {
+        final detail = data['detail'] ?? data['message'];
+        if (detail is List && detail.isNotEmpty) {
+          return detail
+              .map((item) => item is Map ? item['msg'] ?? item : item)
+              .join(', ');
+        }
+        if (detail != null) return detail.toString();
+      }
+    } on FormatException {
+      // A proxy or server can return a non-JSON error response.
+    }
+    return 'Request failed with status ${response.statusCode}';
+  }
+
+  Future<String> login(String email, String password) async {
+    final response = await _request(
+      ApiConfig.login,
+      method: 'POST',
+      form: {'username': email, 'password': password},
+      authenticated: false,
+    );
+    return jsonDecode(response.body)['access_token'] as String;
+  }
+
+  Future<String> register(
     String email,
     String password,
     String fullName,
@@ -134,21 +102,14 @@ class ApiService {
       ApiConfig.register,
       method: 'POST',
       body: {'email': email, 'password': password, 'full_name': fullName},
+      authenticated: false,
     );
-    return jsonDecode(response.body);
+    return jsonDecode(response.body)['access_token'] as String;
   }
 
-  Future<User> getCurrentUser() async {
-    try {
-      final response = await _request(ApiConfig.me, isAuthCheck: true);
-      final data = jsonDecode(response.body);
-      return User.fromJson(data);
-    } catch (e) {
-      if (e.toString().contains('401') || e.toString().contains('403')) {
-        throw Exception('Authentication required');
-      }
-      rethrow;
-    }
+  Future<User> getCurrentUser({String? token}) async {
+    final response = await _request(ApiConfig.me, authToken: token);
+    return User.fromJson(jsonDecode(response.body));
   }
 
   // Venues API
@@ -164,17 +125,15 @@ class ApiService {
     if (lat != null) queryParams['lat'] = lat.toString();
     if (lng != null) queryParams['lng'] = lng.toString();
 
-    final queryString = queryParams.isEmpty
-        ? ''
-        : '?${queryParams.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
-    final endpoint = '${ApiConfig.venues}$queryString';
-
-    final response = await _request(endpoint);
+    final response = await _request(
+      ApiConfig.venues,
+      queryParameters: queryParams,
+    );
     final List<dynamic> data = jsonDecode(response.body);
     return data.map((json) => Venue.fromJson(json)).toList();
   }
 
-  Future<List<Map<String, dynamic>>> getVenuesGrouped({
+  Future<List<Venue>> getVenuesGrouped({
     String? search,
     double? lat,
     double? lng,
@@ -186,13 +145,16 @@ class ApiService {
     if (lng != null) queryParams['lng'] = lng.toString();
     if (sortBy != null) queryParams['sort_by'] = sortBy;
 
-    final queryString = queryParams.isEmpty
-        ? ''
-        : '?${queryParams.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
-    final endpoint = '${ApiConfig.venuesGrouped}$queryString';
-
-    final response = await _request(endpoint);
-    return List<Map<String, dynamic>>.from(jsonDecode(response.body));
+    final response = await _request(
+      ApiConfig.venuesGrouped,
+      queryParameters: queryParams,
+    );
+    final groups = List<Map<String, dynamic>>.from(jsonDecode(response.body));
+    return [
+      for (final group in groups)
+        for (final venue in group['venues'] as List? ?? const [])
+          Venue.fromJson(venue as Map<String, dynamic>),
+    ];
   }
 
   Future<Venue> getVenue(String venueId, {double? lat, double? lng}) async {
@@ -200,12 +162,10 @@ class ApiService {
     if (lat != null) queryParams['lat'] = lat.toString();
     if (lng != null) queryParams['lng'] = lng.toString();
 
-    final queryString = queryParams.isEmpty
-        ? ''
-        : '?${queryParams.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
-    final endpoint = '${ApiConfig.venues}/$venueId$queryString';
-
-    final response = await _request(endpoint);
+    final response = await _request(
+      '${ApiConfig.venues}/$venueId',
+      queryParameters: queryParams,
+    );
     return Venue.fromJson(jsonDecode(response.body));
   }
 
@@ -241,12 +201,10 @@ class ApiService {
     if (endDate != null) queryParams['end_date'] = endDate;
     if (eventType != null) queryParams['event_type'] = eventType;
 
-    final queryString = queryParams.isEmpty
-        ? ''
-        : '?${queryParams.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
-    final endpoint = '${ApiConfig.events}$queryString';
-
-    final response = await _request(endpoint);
+    final response = await _request(
+      ApiConfig.events,
+      queryParameters: queryParams,
+    );
     final List<dynamic> data = jsonDecode(response.body);
     return data.map((json) => Event.fromJson(json)).toList();
   }
@@ -258,8 +216,11 @@ class ApiService {
 
   // Invite API
   Future<void> sendInvite(String email) async {
-    await _request(ApiConfig.invite,
-        method: 'POST', body: {'email': email, 'role': 'Spouse'});
+    await _request(
+      ApiConfig.invite,
+      method: 'POST',
+      body: {'email': email, 'role': 'Spouse'},
+    );
   }
 
   Future<List<Invite>> getMyInvites() async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
+import '../../app/app_theme.dart';
 
 class WelcomeActions extends StatelessWidget {
   final double buttonHeight;
@@ -32,7 +33,7 @@ class WelcomeActions extends StatelessWidget {
           child: ElevatedButton(
             onPressed: () => context.go('/login'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFFD00B),
+              backgroundColor: AppTheme.accent,
               foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class EventsCategorySelector extends StatelessWidget {
   final String selectedCategory;
-  final Function(String) onCategorySelected;
-  final List<Map<String, dynamic>> categories;
+  final ValueChanged<String> onCategorySelected;
+  final List<({String label, Color? dotColor})> categories;
 
   const EventsCategorySelector({
     super.key,
@@ -36,22 +37,20 @@ class EventsCategorySelector extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: categories.map((cat) {
-            final isActive = selectedCategory == cat['id'];
+            final isActive = selectedCategory == cat.label;
             return Padding(
               padding: EdgeInsets.only(right: categorySpacing),
               child: GestureDetector(
-                onTap: () => onCategorySelected(cat['id'] as String),
+                onTap: () => onCategorySelected(cat.label),
                 child: Container(
                   height: categoryHeight,
                   padding: categoryPadding,
                   decoration: BoxDecoration(
-                    color: isActive
-                        ? const Color(0xFFFFD00B)
-                        : Colors.transparent,
+                    color: isActive ? AppTheme.accent : Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isActive
-                          ? const Color(0xFFFFD00B)
+                          ? AppTheme.accent
                           : (isDark
                                 ? Colors.white.withOpacity(0.2)
                                 : Colors.grey.shade300),
@@ -60,19 +59,19 @@ class EventsCategorySelector extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (cat['dot'] == true) ...[
+                      if (cat.dotColor case final color?) ...[
                         Container(
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: Color(cat['color'] as int),
+                            color: color,
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 8),
                       ],
                       Text(
-                        cat['label'] as String,
+                        cat.label,
                         style: TextStyle(
                           fontSize: categoryFontSize,
                           fontWeight: FontWeight.w500,

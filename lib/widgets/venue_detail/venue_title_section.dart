@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 import '../../models/venue.dart';
 
 class VenueTitleSection extends StatelessWidget {
@@ -22,7 +23,7 @@ class VenueTitleSection extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFD00B),
+                color: AppTheme.accent,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -58,7 +59,7 @@ class VenueTitleSection extends StatelessWidget {
                     const Icon(
                       Icons.verified,
                       size: 14,
-                      color: Color(0xFFFFD00B),
+                      color: AppTheme.accent,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -90,7 +91,7 @@ class VenueTitleSection extends StatelessWidget {
         // Address
         Row(
           children: [
-            const Icon(Icons.location_on, size: 18, color: Color(0xFFFFD00B)),
+            const Icon(Icons.location_on, size: 18, color: AppTheme.accent),
             const SizedBox(width: 4),
             Expanded(
               child: Text(
@@ -121,7 +122,7 @@ class VenueTitleSection extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.star, size: 18, color: Color(0xFFFFD00B)),
+                  const Icon(Icons.star, size: 18, color: AppTheme.accent),
                   const SizedBox(width: 4),
                   Text(
                     venue.rating.toStringAsFixed(1),

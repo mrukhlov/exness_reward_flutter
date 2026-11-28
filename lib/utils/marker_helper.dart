@@ -5,6 +5,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:apple_maps_flutter/apple_maps_flutter.dart' as apple_maps;
 import 'category_icons.dart';
 import 'google_marker_bitmap.dart';
+import '../app/app_theme.dart';
 
 /// Logical display size for Google/cluster markers.
 /// Web images are rasterized separately at 3x resolution.
@@ -34,7 +35,7 @@ Future<gmaps.BitmapDescriptor> createCustomMarkerIcon({
 
   // Background color: yellow if selected, white if not
   final backgroundColor = isSelected
-      ? const Color(0xFFFFD00B) // exness-yellow
+      ? AppTheme.accent // exness-yellow
       : Colors.white;
 
   final iconData = getCategoryIcon(category);
@@ -114,7 +115,7 @@ Future<apple_maps.BitmapDescriptor> createCustomAppleMarkerIcon({
 
   // Background color: yellow if selected, white if not
   final backgroundColor = isSelected
-      ? const Color(0xFFFFD00B) // exness-yellow
+      ? AppTheme.accent // exness-yellow
       : Colors.white;
 
   final iconData = getCategoryIcon(category);

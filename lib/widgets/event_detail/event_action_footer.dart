@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class EventActionFooter extends StatelessWidget {
   final bool isDark;
@@ -39,7 +40,7 @@ class EventActionFooter extends StatelessWidget {
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFFFD00B),
+            backgroundColor: AppTheme.accent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),

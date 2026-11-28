@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app/app_theme.dart';
 
 class VenueSearchBar extends StatelessWidget {
   final TextEditingController controller;
@@ -82,7 +83,7 @@ class VenueSearchBar extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 color: hasActiveFilters
-                    ? const Color(0xFFFFD00B)
+                    ? AppTheme.accent
                     : (isDark ? const Color(0xFF252525) : Colors.white),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(

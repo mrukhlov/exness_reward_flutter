@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../../app/app_theme.dart';
 import '../../models/invite.dart';
 
 class InviteCard extends StatelessWidget {
@@ -22,7 +23,7 @@ class InviteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('MMM dd, yyyy');
-    const yellowColor = Color(0xFFFFD00B);
+    const yellowColor = AppTheme.accent;
 
     Color statusColor;
     String statusText;

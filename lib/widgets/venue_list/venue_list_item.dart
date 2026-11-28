@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../app/app_theme.dart';
 import '../../models/venue.dart';
 
 class VenueListItem extends StatelessWidget {
@@ -47,7 +48,7 @@ class VenueListItem extends StatelessWidget {
                         color: Colors.grey.shade200,
                         child: const Center(
                           child: CircularProgressIndicator(
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                         ),
                       ),
@@ -68,7 +69,7 @@ class VenueListItem extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                           borderRadius: BorderRadius.circular(4),
                           boxShadow: [
                             BoxShadow(
@@ -105,7 +106,7 @@ class VenueListItem extends StatelessWidget {
                       Text(
                         venue.discount,
                         style: const TextStyle(
-                          color: Color(0xFFFFD00B),
+                          color: AppTheme.accent,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
@@ -171,7 +172,7 @@ class VenueListItem extends StatelessWidget {
                           const Icon(
                             Icons.star,
                             size: 14,
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                           const SizedBox(width: 4),
                           Text(

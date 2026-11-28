@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../app/app_theme.dart';
 import '../../providers/venues_provider.dart';
 import '../../utils/category_icons.dart';
 
@@ -36,13 +37,13 @@ class CategoryFilterList extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
                       color: isActive
-                          ? const Color(0xFFFFD00B)
+                          ? AppTheme.accent
                           : (isDark ? const Color(0xFF1E1E1E) : Colors.white)
                                 .withOpacity(0.9),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: isActive
-                            ? const Color(0xFFFFD00B)
+                            ? AppTheme.accent
                             : (isDark
                                   ? Colors.white.withOpacity(0.05)
                                   : Colors.grey.shade200),

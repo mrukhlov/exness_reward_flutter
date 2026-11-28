@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../app/app_theme.dart';
 import '../../models/venue.dart';
 
 class VenueContactInfo extends StatelessWidget {
@@ -140,7 +141,7 @@ class VenueContactInfo extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFFFFD00B),
+                            color: AppTheme.accent,
                           ),
                         ),
                       ],
@@ -199,7 +200,7 @@ class VenueContactInfo extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFFFFD00B),
+                              color: AppTheme.accent,
                               decoration: TextDecoration.underline,
                             ),
                           ),

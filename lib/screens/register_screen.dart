@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../app/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth/auth_widgets.dart';
 
@@ -74,7 +75,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    const yellowColor = Color(0xFFFFD00B);
+    const yellowColor = AppTheme.accent;
 
     return Scaffold(
       backgroundColor: isDark ? Colors.black : const Color(0xFFF9FAFB),

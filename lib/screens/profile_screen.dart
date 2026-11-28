@@ -60,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(height: 24),
                         ProfileStats(
-                          savedVenuesCount: favoritesProvider.favorites.length,
+                          savedVenuesCount: favoritesProvider.count,
                           isDark: isDark,
                         ),
                         const SizedBox(height: 32),

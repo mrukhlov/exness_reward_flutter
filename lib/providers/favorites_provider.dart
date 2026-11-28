@@ -1,98 +1,119 @@
 import 'package:flutter/foundation.dart';
+
+import '../models/user.dart';
+import '../models/venue.dart';
 import '../services/api_service.dart';
-import '../providers/auth_provider.dart';
+import 'auth_provider.dart';
 
 class FavoritesProvider with ChangeNotifier {
-  final ApiService _apiService = ApiService();
-  final AuthProvider _authProvider;
-  
-  List<String> _favorites = [];
-  bool _isLoading = true;
-
-  List<String> get favorites => _favorites;
-  bool get isLoading => _isLoading;
-
-  FavoritesProvider(this._authProvider) {
-    _loadFavorites();
+  FavoritesProvider(this._authProvider, this._apiService) {
     _authProvider.addListener(_onAuthChanged);
+    _onAuthChanged();
   }
+
+  final AuthProvider _authProvider;
+  final ApiService _apiService;
+  final _venues = <String, Venue>{};
+  final _pending = <String>{};
+  User? _user;
+  bool _isLoading = false;
+  bool _needsRefresh = false;
+  String? _error;
+
+  List<Venue> get venues => List.unmodifiable(_venues.values);
+  int get count => _venues.length;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+
+  bool isFavorite(String id) => _venues.containsKey(id);
+  bool isUpdating(String id) => _pending.contains(id);
 
   void _onAuthChanged() {
-    if (_authProvider.isAuthenticated) {
-      _loadFavorites();
+    final user = _authProvider.user;
+    if (identical(_user, user)) return;
+
+    _user = user;
+    _venues.clear();
+    _pending.clear();
+    _isLoading = false;
+    _needsRefresh = false;
+    _error = null;
+    if (user != null) {
+      loadFavorites();
     } else {
-      _favorites = [];
-      _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<void> _loadFavorites() async {
-    if (!_authProvider.isAuthenticated) {
-      _isLoading = false;
-      notifyListeners();
-      return;
-    }
+  Future<void> loadFavorites() async {
+    final user = _user;
+    if (user == null || _isLoading || _pending.isNotEmpty) return;
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
 
     try {
-      final favoriteVenues = await _apiService.getFavorites();
-      _favorites = favoriteVenues.map((v) => v.id).toList();
-    } catch (e) {
-      debugPrint('Failed to load favorites: $e');
+      final venues = await _apiService.getFavorites();
+      if (!identical(user, _user)) return;
+      _venues
+        ..clear()
+        ..addEntries(venues.map((venue) => MapEntry(venue.id, venue)));
+      _needsRefresh = false;
+    } catch (error) {
+      if (!identical(user, _user)) return;
+      debugPrint('Could not load saved places: $error');
+      _error = 'Could not load saved places.';
     } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  bool isFavorite(String id) {
-    return _favorites.contains(id);
-  }
-
-  Future<void> addFavorite(String id) async {
-    if (!_authProvider.isAuthenticated) {
-      throw Exception('Please login to add favorites');
-    }
-
-    try {
-      await _apiService.addFavorite(id);
-      if (!_favorites.contains(id)) {
-        _favorites.add(id);
+      if (identical(user, _user)) {
+        _isLoading = false;
         notifyListeners();
       }
-    } catch (e) {
-      debugPrint('Failed to add favorite: $e');
-      rethrow;
     }
   }
 
-  Future<void> removeFavorite(String id) async {
-    if (!_authProvider.isAuthenticated) {
-      return;
+  Future<void> toggleFavorite(Venue venue) async {
+    final user = _user;
+    final id = venue.id;
+    if (user == null || _isLoading || isUpdating(id)) return;
+
+    final shouldSave = !isFavorite(id);
+    if (_needsRefresh || _error != null) {
+      if (_pending.isNotEmpty) return;
+      await loadFavorites();
+      if (!identical(user, _user) || isUpdating(id)) return;
+      if (_error != null) throw StateError(_error!);
+      if (shouldSave == isFavorite(id)) return;
     }
 
+    _pending.add(id);
+    notifyListeners();
     try {
-      await _apiService.removeFavorite(id);
-      _favorites.remove(id);
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Failed to remove favorite: $e');
+      if (shouldSave) {
+        await _apiService.addFavorite(id);
+      } else {
+        await _apiService.removeFavorite(id);
+      }
+      if (!identical(user, _user)) return;
+      if (shouldSave) {
+        _venues[id] = venue;
+      } else {
+        _venues.remove(id);
+      }
+    } catch (_) {
+      if (identical(user, _user)) _needsRefresh = true;
       rethrow;
-    }
-  }
-
-  Future<void> toggleFavorite(String id) async {
-    if (isFavorite(id)) {
-      await removeFavorite(id);
-    } else {
-      await addFavorite(id);
+    } finally {
+      if (identical(user, _user)) {
+        _pending.remove(id);
+        notifyListeners();
+      }
     }
   }
 
   @override
   void dispose() {
     _authProvider.removeListener(_onAuthChanged);
+    _user = null;
     super.dispose();
   }
 }
-
