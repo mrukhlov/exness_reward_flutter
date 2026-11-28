@@ -61,7 +61,7 @@ void main() {
   );
 
   testWidgets(
-    'opening a Map deep link loads its catalog and selected venue',
+    'Map pans to a deep-linked venue and then to a tapped marker',
     (tester) async {
       SharedPreferences.setMockInitialValues({'auth_token': 'session-token'});
       final catalog = Completer<http.Response>();
@@ -93,13 +93,27 @@ void main() {
       tester
           .widget<GoogleMapView>(find.byType(GoogleMapView))
           .onMapCreated(controller);
-      catalog.complete(jsonResponse([harbor]));
+      final garden = {...harbor, 'id': 'garden', 'lat': 34.70, 'lng': 33.08};
+      catalog.complete(jsonResponse([harbor, garden]));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final card = tester.widget<VenueDetailCard>(find.byType(VenueDetailCard));
       expect(card.venue.id, 'harbor');
       expect(requests, isNot(contains('/venues/grouped')));
-      expect(controller.center, (harbor['lat'], harbor['lng']));
+      expect(controller.moves, [(harbor['lat'], harbor['lng'], null)]);
+
+      tester
+          .widget<GoogleMapView>(find.byType(GoogleMapView))
+          .onVenueSelected('garden');
+      await tester.pump();
+      expect(
+        tester.widget<VenueDetailCard>(find.byType(VenueDetailCard)).venue.id,
+        'garden',
+      );
+      expect(controller.moves, [
+        (harbor['lat'], harbor['lng'], null),
+        (garden['lat'], garden['lng'], null),
+      ]);
     },
     variant: TargetPlatformVariant({TargetPlatform.linux}),
   );
@@ -259,11 +273,11 @@ Future<void> pumpApp(
 }
 
 class RecordingMapController implements UnifiedMapController {
-  (double, double)? center;
+  final moves = <(double, double, double?)>[];
 
   @override
-  Future<void> animateTo(double lat, double lng, double zoom) async {
-    center = (lat, lng);
+  Future<void> animateTo(double lat, double lng, {double? zoom}) async {
+    moves.add((lat, lng, zoom));
   }
 
   @override

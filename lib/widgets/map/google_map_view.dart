@@ -106,13 +106,15 @@ class _GoogleMapViewState extends State<GoogleMapView>
   // --- UnifiedMapController Implementation ---
 
   @override
-  Future<void> animateTo(double lat, double lng, double zoom) async {
+  Future<void> animateTo(double lat, double lng, {double? zoom}) async {
     if (!_mapController.isCompleted) return;
     final controller = await _mapController.future;
+    if (!mounted) return;
+    final target = gmaps.LatLng(lat, lng);
     await controller.animateCamera(
-      gmaps.CameraUpdate.newCameraPosition(
-        gmaps.CameraPosition(target: gmaps.LatLng(lat, lng), zoom: zoom),
-      ),
+      zoom == null
+          ? gmaps.CameraUpdate.newLatLng(target)
+          : gmaps.CameraUpdate.newLatLngZoom(target, zoom),
     );
   }
 
@@ -207,9 +209,7 @@ class _GoogleMapViewState extends State<GoogleMapView>
               locationProvider.latitude!,
               locationProvider.longitude!,
             ),
-            icon:
-                _userLocationIcon ??
-                gmaps.BitmapDescriptor.defaultMarker,
+            icon: _userLocationIcon ?? gmaps.BitmapDescriptor.defaultMarker,
             zIndexInt: 20,
             consumeTapEvents: true,
           ),
@@ -242,10 +242,8 @@ class _GoogleMapViewState extends State<GoogleMapView>
             position: gmaps.LatLng(venue.lat, venue.lng),
             icon: icon,
             zIndexInt: isSelected ? 10 : 1,
-            onTap: () {
-              widget.onVenueSelected(venue.id);
-              animateTo(venue.lat, venue.lng, _currentZoom);
-            },
+            consumeTapEvents: true,
+            onTap: () => widget.onVenueSelected(venue.id),
           ),
         );
       } else {
@@ -258,9 +256,10 @@ class _GoogleMapViewState extends State<GoogleMapView>
             position: gmaps.LatLng(cluster.lat, cluster.lng),
             icon: _getClusterIcon(cluster.count),
             zIndexInt: 5,
+            consumeTapEvents: true,
             onTap: () async {
               final targetZoom = (_currentZoom + 2.0).clamp(10.0, 18.0);
-              await animateTo(cluster.lat, cluster.lng, targetZoom);
+              await animateTo(cluster.lat, cluster.lng, zoom: targetZoom);
             },
           ),
         );

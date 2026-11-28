@@ -54,8 +54,7 @@ class _AppleMapViewState extends State<AppleMapView>
 
   // Flags to prevent loops and conflicts
   bool _programmaticMove = false;
-  bool _ignoreMapTap = false;
-  String? _internalSelectedVenueId;
+  Timer? _mapTapGuard;
 
   // Cache for marker icons
   final Map<String, apple_maps.BitmapDescriptor> _appleMarkerIcons = {};
@@ -88,31 +87,13 @@ class _AppleMapViewState extends State<AppleMapView>
     // Rebuild annotations if selection changed
     if (widget.selectedVenueId != oldWidget.selectedVenueId) {
       _updateAnnotations();
-      // If selection changed externally, we might need to animate
-      if (widget.selectedVenueId != null &&
-          widget.selectedVenueId != oldWidget.selectedVenueId) {
-        // If this update matches our last internal tap, don't animate
-        // (we already handled movement in _handleAnnotationTap to preserve zoom)
-        if (widget.selectedVenueId == _internalSelectedVenueId) {
-          _internalSelectedVenueId = null;
-          return;
-        }
-
-        final venue = widget.venues.firstWhere(
-          (v) => v.id == widget.selectedVenueId,
-          orElse: () => widget.venues.first,
-        );
-        // Only animate if it's a valid venue found in the list
-        if (widget.venues.contains(venue)) {
-          animateTo(venue.lat, venue.lng, _currentZoom);
-        }
-      }
     }
   }
 
   @override
   void dispose() {
     _isDisposing = true;
+    _mapTapGuard?.cancel();
     _appleMapControllerReady = false;
     if (!_appleMapController.isCompleted) {
       _appleMapController = Completer<apple_maps.AppleMapController>();
@@ -123,26 +104,24 @@ class _AppleMapViewState extends State<AppleMapView>
   // --- UnifiedMapController Implementation ---
 
   @override
-  Future<void> animateTo(double lat, double lng, double zoom) async {
+  Future<void> animateTo(double lat, double lng, {double? zoom}) async {
     final controller = await _getAppleMapController();
     if (controller == null) return;
 
     try {
       _programmaticMove = true;
+      final target = apple_maps.LatLng(lat, lng);
       await controller.animateCamera(
-        apple_maps.CameraUpdate.newCameraPosition(
-          apple_maps.CameraPosition(
-            target: apple_maps.LatLng(lat, lng),
-            zoom: zoom,
-          ),
-        ),
+        zoom == null
+            ? apple_maps.CameraUpdate.newLatLng(target)
+            : apple_maps.CameraUpdate.newLatLngZoom(target, zoom),
       );
 
       if (mounted && !_isDisposing) {
         _currentLat = lat;
         _currentLng = lng;
-        _currentZoom = zoom;
-        widget.onCameraMove(lat, lng, zoom);
+        _currentZoom = zoom ?? _currentZoom;
+        widget.onCameraMove(lat, lng, _currentZoom);
       }
     } catch (e) {
       debugPrint('Error animating Apple Map: $e');
@@ -152,13 +131,13 @@ class _AppleMapViewState extends State<AppleMapView>
   @override
   Future<void> zoomIn() async {
     final newZoom = (_currentZoom + 1.0).clamp(3.0, 20.0);
-    await animateTo(_currentLat, _currentLng, newZoom);
+    await animateTo(_currentLat, _currentLng, zoom: newZoom);
   }
 
   @override
   Future<void> zoomOut() async {
     final newZoom = (_currentZoom - 1.0).clamp(3.0, 20.0);
-    await animateTo(_currentLat, _currentLng, newZoom);
+    await animateTo(_currentLat, _currentLng, zoom: newZoom);
   }
 
   // --- Internal Helpers ---
@@ -261,37 +240,14 @@ class _AppleMapViewState extends State<AppleMapView>
     return annotations;
   }
 
-  Future<void> _handleAnnotationTap(Venue venue) async {
+  void _handleAnnotationTap(Venue venue) {
     if (!mounted) return;
-
-    // Use a flag to prevent map onTap from firing immediately after and clearing selection
-    // Apple Maps sometimes fires map onTap after annotation onTap
-    _ignoreMapTap = true;
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) _ignoreMapTap = false;
+    // MapKit can emit a map tap after an annotation tap.
+    _mapTapGuard?.cancel();
+    _mapTapGuard = Timer(const Duration(milliseconds: 500), () {
+      _mapTapGuard = null;
     });
-
-    // 1. Notify parent
-    _internalSelectedVenueId = venue.id;
     widget.onVenueSelected(venue.id);
-
-    // 2. Animate to venue (using newLatLng to keep zoom)
-    final controller = await _getAppleMapController();
-    if (controller != null) {
-      try {
-        _programmaticMove = true;
-        await controller.animateCamera(
-          apple_maps.CameraUpdate.newLatLng(
-            apple_maps.LatLng(venue.lat, venue.lng),
-          ),
-        );
-        _currentLat = venue.lat;
-        _currentLng = venue.lng;
-      } catch (_) {}
-    }
-
-    // 3. Force refresh (The Hack)
-    await _refreshMap();
   }
 
   Future<void> _refreshMap() async {
@@ -373,14 +329,12 @@ class _AppleMapViewState extends State<AppleMapView>
         if (!_appleMapController.isCompleted) {
           _appleMapController.complete(controller);
 
-          // Pass THIS controller wrapper back to parent
-          widget.onMapCreated(this);
-
           await Future.delayed(const Duration(milliseconds: 150));
           if (mounted && !_isDisposing) {
             setState(() {
               _appleMapControllerReady = true;
             });
+            widget.onMapCreated(this);
           }
         }
       },
@@ -388,7 +342,7 @@ class _AppleMapViewState extends State<AppleMapView>
       // Removed onCameraIdle to fix kinetic scrolling issues
       onTap: (position) {
         // If we recently tapped a marker, ignore map taps (race condition fix)
-        if (_ignoreMapTap) return;
+        if (_mapTapGuard != null) return;
 
         // Check if tap is near the selected annotation
         if (_isTapNearSelectedAnnotation(position)) {

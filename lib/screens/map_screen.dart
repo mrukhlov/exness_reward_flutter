@@ -37,7 +37,7 @@ class _MapScreenState extends State<MapScreen> {
 
   // Map State
   UnifiedMapController? _mapController;
-  bool _centerRouteSelection = false;
+  bool _pendingVenuePan = false;
   double _currentLat = 34.678;
   double _currentLng = 33.043;
   double _currentZoom = 13.0;
@@ -61,14 +61,15 @@ class _MapScreenState extends State<MapScreen> {
 
   void _setRouteSelection() {
     _selectedVenueId = widget.selectedVenueId;
-    _centerRouteSelection = _selectedVenueId != null;
+    _pendingVenuePan = _selectedVenueId != null;
   }
 
   void _selectVenue(String? id) {
     setState(() {
       _selectedVenueId = id;
-      _centerRouteSelection = false;
+      _pendingVenuePan = id != null;
     });
+    _panToSelectedVenue();
   }
 
   @override
@@ -101,18 +102,18 @@ class _MapScreenState extends State<MapScreen> {
   void _onMapCreated(UnifiedMapController controller) {
     if (!mounted) return;
     _mapController = controller;
-    _centerSelectedVenue();
+    _panToSelectedVenue();
   }
 
-  Future<void> _centerSelectedVenue() async {
-    if (!mounted || !_centerRouteSelection) return;
+  Future<void> _panToSelectedVenue() async {
+    if (!mounted || !_pendingVenuePan) return;
     final controller = _mapController;
     final venue = _findSelectedVenue(context.read<VenuesProvider>().mapVenues);
     if (controller == null || venue == null) return;
 
-    _centerRouteSelection = false;
+    _pendingVenuePan = false;
     try {
-      await controller.animateTo(venue.lat, venue.lng, _currentZoom);
+      await controller.animateTo(venue.lat, venue.lng);
     } catch (error) {
       debugPrint('Could not center map on selected venue: $error');
     }
@@ -140,7 +141,7 @@ class _MapScreenState extends State<MapScreen> {
       await _mapController?.animateTo(
         locationProvider.latitude!,
         locationProvider.longitude!,
-        15.0,
+        zoom: 15.0,
       );
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -167,11 +168,9 @@ class _MapScreenState extends State<MapScreen> {
     final venuesProvider = context.watch<VenuesProvider>();
     final venues = _filterVenues(venuesProvider.mapVenues);
     final selectedVenue = _findSelectedVenue(venuesProvider.mapVenues);
-    if (_centerRouteSelection &&
-        selectedVenue != null &&
-        _mapController != null) {
+    if (_pendingVenuePan && selectedVenue != null && _mapController != null) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _centerSelectedVenue(),
+        (_) => _panToSelectedVenue(),
       );
     }
 
