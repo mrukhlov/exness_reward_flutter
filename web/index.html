@@ -34,6 +34,17 @@
 
   <!-- Google Maps JavaScript API (required by google_maps_flutter on web) -->
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAwk3uTiaCk-EL2jOZaToZdvfafClpIteI"></script>
+  <script>
+    // The Flutter web plugin does not expose this Google Maps option.
+    if (window.google?.maps?.Map) {
+      const GoogleMap = google.maps.Map;
+      google.maps.Map = class extends GoogleMap {
+        constructor(element, options) {
+          super(element, {isFractionalZoomEnabled: true, ...options});
+        }
+      };
+    }
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

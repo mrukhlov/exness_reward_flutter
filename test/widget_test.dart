@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:reward_flutter/main.dart';
 import 'package:reward_flutter/screens/event_detail_screen.dart';
+import 'package:reward_flutter/screens/invite_screen.dart';
 import 'package:reward_flutter/screens/map_screen.dart';
 import 'package:reward_flutter/screens/profile_screen.dart';
 import 'package:reward_flutter/screens/welcome_screen.dart';
@@ -31,6 +33,40 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.byType(MapScreen), findsNothing);
   });
+
+  for (final (role, canInvite) in [
+    ('Employee', true),
+    ('Admin', true),
+    ('Partner', false),
+    ('Spouse', false),
+  ]) {
+    testWidgets('$role opens an invite link after session restore', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'auth_token': 'session-token'});
+      var inviteListRequests = 0;
+      await pumpApp(tester, '/invite', (request) async {
+        switch (request.url.path) {
+          case '/auth/me':
+            return jsonResponse({...user, 'role': role});
+          case '/invite':
+            inviteListRequests++;
+            return jsonResponse([]);
+          case '/users/favorites':
+            return jsonResponse([]);
+          default:
+            throw StateError('Unexpected request: ${request.url}');
+        }
+      });
+
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(canInvite ? InviteScreen : ProfileScreen),
+        findsOneWidget,
+      );
+      expect(inviteListRequests, canInvite ? 1 : 0);
+    });
+  }
 
   testWidgets(
     'session recovery preserves the token until the server rejects it',
@@ -114,6 +150,52 @@ void main() {
         (harbor['lat'], harbor['lng'], null),
         (garden['lat'], garden['lng'], null),
       ]);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.linux}),
+  );
+
+  testWidgets(
+    'Map keeps clusters stable until the camera finishes zooming',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'auth_token': 'session-token'});
+      final nearby = {...harbor, 'id': 'nearby', 'lat': 34.671};
+      final catalog = Completer<http.Response>();
+      await pumpApp(tester, '/map', (request) async {
+        switch (request.url.path) {
+          case '/auth/me':
+            return jsonResponse(user);
+          case '/venues':
+            return catalog.future;
+          case '/venues/categories':
+            return jsonResponse(categories);
+          default:
+            throw StateError('Unexpected request: ${request.url}');
+        }
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      catalog.complete(jsonResponse([harbor, nearby]));
+      await tester.pump();
+      await tester.pump();
+
+      gmaps.GoogleMap map() =>
+          tester.widget<gmaps.GoogleMap>(find.byType(gmaps.GoogleMap));
+      Set<String> markerIds() =>
+          map().markers.map((marker) => marker.markerId.value).toSet();
+
+      expect(markerIds().single, startsWith('cluster_'));
+      map().onCameraMove!(
+        const gmaps.CameraPosition(
+          target: gmaps.LatLng(34.67, 33.04),
+          zoom: 14.5,
+        ),
+      );
+      await tester.pump();
+      expect(markerIds().single, startsWith('cluster_'));
+
+      map().onCameraIdle!();
+      await tester.pump();
+      expect(markerIds(), {'harbor', 'nearby'});
     },
     variant: TargetPlatformVariant({TargetPlatform.linux}),
   );

@@ -13,6 +13,8 @@ class User {
     this.avatar,
   });
 
+  bool get canInviteSpouse => role == 'Admin' || role == 'Employee';
+
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['id'] as String,

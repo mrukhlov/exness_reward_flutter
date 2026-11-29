@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
@@ -42,18 +41,21 @@ class GoogleMapView extends StatefulWidget {
 }
 
 class _GoogleMapViewState extends State<GoogleMapView>
+    with SingleTickerProviderStateMixin
     implements UnifiedMapController {
-  final Completer<gmaps.GoogleMapController> _mapController = Completer();
+  gmaps.GoogleMapController? _mapController;
 
-  // Local state
-  late double _currentLat;
-  late double _currentLng;
   late double _currentZoom;
-  int _lastZoomLevel = 0;
+  late int _clusterZoomLevel;
+  List<Cluster> _clusters = const [];
+
+  late final AnimationController _webZoomAnimation;
+  double? _webZoomTarget;
 
   // Caches
   final Map<String, gmaps.BitmapDescriptor> _markerIcons = {};
   final Map<int, gmaps.BitmapDescriptor> _clusterIconsByCount = {};
+  final Set<int> _loadingClusterCounts = {};
   final MarkerCache _markerCache = MarkerCache();
   bool _markersReady = false;
   gmaps.BitmapDescriptor? _userLocationIcon;
@@ -61,13 +63,16 @@ class _GoogleMapViewState extends State<GoogleMapView>
   @override
   void initState() {
     super.initState();
-    _currentLat = widget.initialLat;
-    _currentLng = widget.initialLng;
+    if (kIsWeb) {
+      _webZoomAnimation = AnimationController.unbounded(
+        vsync: this,
+        animationBehavior: AnimationBehavior.normal,
+      )..addListener(_applyWebZoom);
+    }
     _currentZoom = widget.initialZoom;
-    _lastZoomLevel = widget.initialZoom.round();
-
+    _clusterZoomLevel = _getClusterZoomLevel();
+    _refreshClusters();
     _loadMarkerIcons();
-    _preloadClusterIcons();
     _loadUserLocationIcon();
   }
 
@@ -80,8 +85,14 @@ class _GoogleMapViewState extends State<GoogleMapView>
     _markersReady = false;
     _userLocationIcon = null;
     _loadMarkerIcons();
-    _preloadClusterIcons();
+    _loadClusterIcons();
     _loadUserLocationIcon();
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) _webZoomAnimation.dispose();
+    super.dispose();
   }
 
   Future<void> _loadUserLocationIcon() async {
@@ -98,7 +109,8 @@ class _GoogleMapViewState extends State<GoogleMapView>
   @override
   void didUpdateWidget(GoogleMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.venues != oldWidget.venues) {
+    if (!listEquals(widget.venues, oldWidget.venues)) {
+      _refreshClusters();
       _loadMarkerIcons();
     }
   }
@@ -107,10 +119,16 @@ class _GoogleMapViewState extends State<GoogleMapView>
 
   @override
   Future<void> animateTo(double lat, double lng, {double? zoom}) async {
-    if (!_mapController.isCompleted) return;
-    final controller = await _mapController.future;
-    if (!mounted) return;
+    final controller = _mapController;
+    if (controller == null) return;
     final target = gmaps.LatLng(lat, lng);
+    if (kIsWeb) {
+      _webZoomAnimation.stop();
+      _webZoomTarget = null;
+      await controller.animateCamera(gmaps.CameraUpdate.newLatLng(target));
+      if (zoom != null && mounted) await _animateWebZoom(zoom);
+      return;
+    }
     await controller.animateCamera(
       zoom == null
           ? gmaps.CameraUpdate.newLatLng(target)
@@ -119,17 +137,53 @@ class _GoogleMapViewState extends State<GoogleMapView>
   }
 
   @override
-  Future<void> zoomIn() async {
-    if (!_mapController.isCompleted) return;
-    final controller = await _mapController.future;
-    await controller.animateCamera(gmaps.CameraUpdate.zoomIn());
-  }
+  Future<void> zoomIn() => _zoomBy(1);
 
   @override
-  Future<void> zoomOut() async {
-    if (!_mapController.isCompleted) return;
-    final controller = await _mapController.future;
-    await controller.animateCamera(gmaps.CameraUpdate.zoomOut());
+  Future<void> zoomOut() => _zoomBy(-1);
+
+  Future<void> _zoomBy(int step) async {
+    final controller = _mapController;
+    if (controller == null) return;
+    if (kIsWeb) {
+      final target = ((_webZoomTarget ?? _currentZoom) + step).clamp(0.0, 22.0);
+      await _animateWebZoom(target);
+    } else {
+      await controller.animateCamera(
+        step > 0 ? gmaps.CameraUpdate.zoomIn() : gmaps.CameraUpdate.zoomOut(),
+      );
+    }
+  }
+
+  Future<void> _animateWebZoom(double target) async {
+    if (_webZoomTarget == null) _webZoomAnimation.value = _currentZoom;
+    _webZoomTarget = target;
+    try {
+      await _webZoomAnimation
+          .animateTo(
+            target,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          )
+          .orCancel;
+    } on TickerCanceled {
+      // A newer camera move or disposal superseded this request.
+      return;
+    }
+    _webZoomTarget = null;
+    _updateClustersAfterCameraMove();
+  }
+
+  Future<void> _applyWebZoom() async {
+    final controller = _mapController;
+    if (controller == null || _webZoomTarget == null) return;
+    try {
+      await controller.moveCamera(
+        gmaps.CameraUpdate.zoomTo(_webZoomAnimation.value),
+      );
+    } catch (error) {
+      debugPrint('Could not update map zoom: $error');
+    }
   }
 
   // --- Internal Helpers ---
@@ -143,6 +197,10 @@ class _GoogleMapViewState extends State<GoogleMapView>
     }
 
     for (final category in categories) {
+      if (_markerIcons.containsKey('${category}_selected') &&
+          _markerIcons.containsKey('${category}_unselected')) {
+        continue;
+      }
       try {
         _markerIcons['${category}_selected'] = await _markerCache
             .getGoogleMarkerIcon(category, true);
@@ -160,18 +218,47 @@ class _GoogleMapViewState extends State<GoogleMapView>
     }
   }
 
-  Future<void> _preloadClusterIcons() async {
-    for (int count = 2; count <= 50; count++) {
-      if (!_clusterIconsByCount.containsKey(count)) {
-        try {
-          final icon = await ClusteringHelper.createClusterIcon(count);
-          if (mounted) {
-            setState(() {
-              _clusterIconsByCount[count] = icon;
-            });
-          }
-        } catch (_) {}
+  int _getClusterZoomLevel() =>
+      _currentZoom.clamp(0, ClusteringHelper.clusterZoomThreshold).floor();
+
+  void _refreshClusters() {
+    _clusters = ClusteringHelper.createClusters(
+      widget.venues,
+      _clusterZoomLevel.toDouble(),
+    );
+    _loadClusterIcons();
+  }
+
+  void _updateClustersAfterCameraMove() {
+    if (!mounted || _webZoomTarget != null) return;
+    final zoomLevel = _getClusterZoomLevel();
+    if (zoomLevel == _clusterZoomLevel) return;
+    setState(() {
+      _clusterZoomLevel = zoomLevel;
+      _refreshClusters();
+    });
+  }
+
+  Future<void> _loadClusterIcons() async {
+    final counts = _clusters.map((cluster) => cluster.count).toSet();
+    final icons = <int, gmaps.BitmapDescriptor>{};
+    for (final count in counts) {
+      if (!mounted) return;
+      if (count < 2 ||
+          _clusterIconsByCount.containsKey(count) ||
+          !_loadingClusterCounts.add(count)) {
+        continue;
       }
+      try {
+        icons[count] = await ClusteringHelper.createClusterIcon(count);
+      } catch (error) {
+        debugPrint('Could not draw a map cluster: $error');
+        _loadingClusterCounts.remove(count);
+      }
+    }
+    _loadingClusterCounts.removeAll(icons.keys);
+    if (mounted && icons.isNotEmpty) {
+      setState(() => _clusterIconsByCount.addAll(icons));
     }
   }
 
@@ -219,12 +306,7 @@ class _GoogleMapViewState extends State<GoogleMapView>
 
     if (!_markersReady) return markers;
 
-    final clusters = ClusteringHelper.createClusters(
-      widget.venues,
-      _currentZoom,
-    );
-
-    for (final cluster in clusters) {
+    for (final cluster in _clusters) {
       if (cluster.count == 1) {
         final venue = cluster.venues.first;
         final isSelected = widget.selectedVenueId == venue.id;
@@ -444,8 +526,8 @@ class _GoogleMapViewState extends State<GoogleMapView>
       ),
       markers: _buildMarkers(),
       onMapCreated: (controller) {
-        if (!_mapController.isCompleted) {
-          _mapController.complete(controller);
+        if (_mapController == null) {
+          _mapController = controller;
           widget.onMapCreated(this);
         }
       },
@@ -458,18 +540,14 @@ class _GoogleMapViewState extends State<GoogleMapView>
       webCameraControlEnabled: false,
       webGestureHandling: gmaps.WebGestureHandling.greedy,
       onCameraMove: (position) {
-        _currentLat = position.target.latitude;
-        _currentLng = position.target.longitude;
         _currentZoom = position.zoom;
-
-        widget.onCameraMove(_currentLat, _currentLng, _currentZoom);
-
-        final roundedZoom = _currentZoom.round();
-        if (roundedZoom != _lastZoomLevel) {
-          _lastZoomLevel = roundedZoom;
-          if (mounted) setState(() {}); // Rebuild for clustering
-        }
+        widget.onCameraMove(
+          position.target.latitude,
+          position.target.longitude,
+          _currentZoom,
+        );
       },
+      onCameraIdle: _updateClustersAfterCameraMove,
       style: themeProvider.useCustomMapStyle
           ? _getMapStyle(widget.isDark)
           : null,

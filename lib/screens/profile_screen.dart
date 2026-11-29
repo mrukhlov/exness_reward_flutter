@@ -99,7 +99,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 isLast: false,
                                 isDark: isDark,
                               ),
-                              if (user?.role != 'Spouse')
+                              if (user?.canInviteSpouse == true)
                                 ProfileMenuItem(
                                   icon: Icons.person_add,
                                   title: 'Invite Spouse',

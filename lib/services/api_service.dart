@@ -93,20 +93,6 @@ class ApiService {
     return jsonDecode(response.body)['access_token'] as String;
   }
 
-  Future<String> register(
-    String email,
-    String password,
-    String fullName,
-  ) async {
-    final response = await _request(
-      ApiConfig.register,
-      method: 'POST',
-      body: {'email': email, 'password': password, 'full_name': fullName},
-      authenticated: false,
-    );
-    return jsonDecode(response.body)['access_token'] as String;
-  }
-
   Future<User> getCurrentUser({String? token}) async {
     final response = await _request(ApiConfig.me, authToken: token);
     return User.fromJson(jsonDecode(response.body));

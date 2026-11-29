@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import '../providers/auth_provider.dart';
 import '../screens/welcome_screen.dart';
 import '../screens/login_screen.dart';
-import '../screens/register_screen.dart';
 import '../screens/invite_screen.dart';
 import '../screens/venue_list_screen.dart';
 import '../screens/map_screen.dart';
@@ -28,7 +27,7 @@ GoRouter createRouter(AuthProvider authProvider) {
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const RegisterScreen(),
+        redirect: (context, state) => '/welcome',
       ),
       GoRoute(
         path: '/invite',
@@ -99,6 +98,10 @@ GoRouter createRouter(AuthProvider authProvider) {
 
       if (!authProvider.isAuthenticated && !isPublicRoute) {
         return '/welcome';
+      }
+
+      if (location == '/invite' && authProvider.user?.canInviteSpouse != true) {
+        return '/profile';
       }
 
       if (authProvider.isAuthenticated && isPublicRoute) {

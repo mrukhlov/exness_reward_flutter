@@ -51,10 +51,6 @@ class AuthProvider with ChangeNotifier {
     await _startSession(await _apiService.login(email, password));
   }
 
-  Future<void> register(String email, String password, String fullName) async {
-    await _startSession(await _apiService.register(email, password, fullName));
-  }
-
   Future<void> _startSession(String token) async {
     final user = await _apiService.getCurrentUser(token: token);
     final prefs = await SharedPreferences.getInstance();

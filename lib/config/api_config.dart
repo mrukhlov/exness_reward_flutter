@@ -2,8 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// API Configuration
 ///
-/// Web (production): same-origin `/api` — works for https://rewards.myexlab.com/app
-/// and http://217.217.227.183/app without mixed-content issues.
+/// Web (production): same-origin `/api` at https://rewards.myexlab.com/app.
 ///
 /// Mobile default: https://rewards.myexlab.com/api
 ///
@@ -24,7 +23,6 @@ class ApiConfig {
 
   // API Endpoints
   static const String login = '/auth/login';
-  static const String register = '/auth/register';
   static const String me = '/auth/me';
   static const String invite = '/invite';
   static const String myInvites = '/invite';
